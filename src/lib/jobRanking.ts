@@ -1,5 +1,5 @@
-import type { Job } from "@/lib/jobTypes";
-import { normalizeJobDepartments } from "@/lib/jobFilterUtils";
+import type { Job, JobFilterState } from "@/lib/jobTypes";
+import { splitList } from "@/lib/facets";
 import { normalizeOrgName } from "@/lib/orgName";
 
 export interface RankingWeights {
@@ -42,7 +42,7 @@ export interface RankJobsOptions {
  * genuinely one undifferentiated group for spreading purposes.
  */
 export function departmentRankKey(job: Job): string {
-	return normalizeJobDepartments(job.department)[0] ?? "";
+	return splitList(job.department)[0] ?? "";
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -239,22 +239,6 @@ export function rankJobs(jobs: Job[], options: RankJobsOptions = {}): Job[] {
 	}
 
 	return ranked;
-}
-
-/**
- * The jobs feed's filter selections, as HomeClient holds them.
- *
- * Declared here rather than in HomeClient so the ranking decisions below stay
- * pure and testable — this repo has no component test setup, so any logic worth
- * asserting has to live in src/lib.
- */
-export interface JobFilterState {
-	org?: string;
-	keyword?: string;
-	department?: string;
-	dateRange?: string;
-	locations: string[];
-	search: string;
 }
 
 /**

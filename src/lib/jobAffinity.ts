@@ -1,10 +1,7 @@
 import type { Job } from "@/lib/jobTypes";
 import { normalizeOrgName } from "@/lib/orgName";
-import {
-	normalizeJobDepartments,
-	normalizeJobKeywords,
-	normalizeJobLocations,
-} from "@/lib/jobFilterUtils";
+import { splitList } from "@/lib/facets";
+import { normalizeJobLocations } from "@/lib/jobFilterUtils";
 
 /**
  * Where the visitor's feed preferences live.
@@ -195,11 +192,11 @@ function facetValuesOf(job: Job, facet: AffinityFacet): string[] {
 			return key ? [key] : [];
 		}
 		case "departments":
-			return normalizeJobDepartments(job.department);
+			return splitList(job.department);
 		case "locations":
 			return normalizeJobLocations(job.location);
 		case "keywords":
-			return normalizeJobKeywords(job.keywords);
+			return splitList(job.keywords);
 	}
 }
 

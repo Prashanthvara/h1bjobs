@@ -3,12 +3,14 @@
 import { useMemo, useState } from "react";
 import { FilterBar } from "@/components/FilterBar";
 import { CompanyList } from "@/components/CompanyList";
-import { Company } from "@/lib/companyTypes";
+import type { Company } from "@/lib/companyTypes";
 import type { CompanyJobCounts } from "@/lib/companyJobCounts";
 import {
-	filterCompaniesByLocation,
-	filterCompaniesByRole,
-	filterCompaniesByDepartment,
+	filterCompanies,
+	getCompanyLocationOptions,
+	getCompanyOptions,
+	searchCompanies,
+	type CompanyFilters,
 } from "@/lib/filterUtils";
 
 interface CompaniesClientProps {
@@ -18,63 +20,55 @@ interface CompaniesClientProps {
 }
 
 export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) {
-	const [selectedLocation, setSelectedLocation] = useState<string | undefined>(undefined);
-	const [selectedRole, setSelectedRole] = useState<string | undefined>(undefined);
-	const [selectedDepartment, setSelectedDepartment] = useState<string | undefined>(undefined);
-	const [searchQuery, setSearchQuery] = useState<string>("");
+	const [filters, setFilters] = useState<CompanyFilters>({});
+	const [searchQuery, setSearchQuery] = useState("");
 
-	const searchFilteredCompanies = useMemo(() => {
-		if (!searchQuery) return companies;
+	const { matches, locations, roles, departments } = useMemo(() => {
+		const searched = searchCompanies(companies, searchQuery);
+		return {
+			matches: filterCompanies(searched, filters),
+			locations: getCompanyLocationOptions(filterCompanies(searched, filters, "location")),
+			roles: getCompanyOptions(filterCompanies(searched, filters, "role"), "jobtitles"),
+			departments: getCompanyOptions(filterCompanies(searched, filters, "department"), "department"),
+		};
+	}, [companies, searchQuery, filters]);
 
-		const query = searchQuery.toLowerCase();
-		return companies.filter((company) => {
-			return (
-				company.name.toLowerCase().includes(query) ||
-				company.jobtitles.toLowerCase().includes(query) ||
-				company.department.toLowerCase().includes(query) ||
-				company.tags.toLowerCase().includes(query)
-			);
-		});
-	}, [searchQuery, companies]);
+	const bind = (key: keyof CompanyFilters) => ({
+		width: "w-[160px]",
+		selected: filters[key] ? [filters[key]] : [],
+		onChange: ([value]: string[]) => setFilters({ ...filters, [key]: value }),
+	});
 
-	const filteredCompanies = useMemo(() => {
-		let filtered = searchFilteredCompanies;
-		filtered = filterCompaniesByLocation(selectedLocation, filtered);
-		filtered = filterCompaniesByRole(selectedRole, filtered);
-		filtered = filterCompaniesByDepartment(selectedDepartment, filtered);
-		return filtered;
-	}, [searchFilteredCompanies, selectedLocation, selectedRole, selectedDepartment]);
-
-	const handleClearFilters = () => {
-		setSelectedLocation(undefined);
-		setSelectedRole(undefined);
-		setSelectedDepartment(undefined);
-		setSearchQuery("");
-	};
+	const hasActiveFilters = Boolean(searchQuery || filters.location || filters.role || filters.department);
 
 	return (
 		<>
 			<FilterBar
-				mode="companies"
-				companies={searchFilteredCompanies}
-				allCompaniesCount={companies.length}
-				filteredCount={filteredCompanies.length}
-				selectedLocation={selectedLocation}
-				onLocationChange={setSelectedLocation}
-				selectedRole={selectedRole}
-				onRoleChange={setSelectedRole}
-				selectedDepartment={selectedDepartment}
-				onDepartmentChange={setSelectedDepartment}
+				subject="companies"
+				searchPlaceholder="Search by name or role..."
 				searchQuery={searchQuery}
 				onSearchChange={setSearchQuery}
-				onClearFilters={handleClearFilters}
+				filters={[
+					{ placeholder: "Location", noun: "location", groups: locations, ...bind("location") },
+					{ placeholder: "Roles", noun: "role", options: roles, ...bind("role") },
+					{ placeholder: "Department", noun: "department", options: departments, ...bind("department") },
+				]}
+				summary={<div className="font-medium text-black">{`${matches.length} companies`}</div>}
+				onClear={
+					hasActiveFilters
+						? () => {
+							setFilters({});
+							setSearchQuery("");
+						}
+						: undefined
+				}
 			/>
 
 			<div className="w-full max-w-7xl mx-auto px-7 md:px-[150px] pb-20 scroll-mt-4">
 				<div className="border-b border-gray-200 mb-4"></div>
 				<div className="w-full flex flex-col gap-6">
 					<h2 className="font-bold text-xl">All cap-exempt employers</h2>
-					<CompanyList companies={filteredCompanies} jobCounts={jobCounts} />
+					<CompanyList companies={matches} jobCounts={jobCounts} />
 				</div>
 			</div>
 		</>

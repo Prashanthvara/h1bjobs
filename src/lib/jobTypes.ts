@@ -23,3 +23,13 @@ export interface OrgDateRow {
 }
 
 export type JobDateRange = "24h" | "7d" | "30d";
+
+export interface JobFilterState {
+    org?: string;
+    keyword?: string;
+    department?: string;
+    dateRange?: JobDateRange;
+    /** Prefixed values, e.g. "city:Ann Arbor, MI". */
+    locations: string[];
+    search: string;
+}

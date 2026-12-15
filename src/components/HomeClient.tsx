@@ -8,178 +8,90 @@ import { ExploreTabs } from "@/components/ExploreTabs";
 import { FilterBar } from "@/components/FilterBar";
 import { JobsList } from "@/components/JobsList";
 import { JobUrlFilters } from "@/components/JobUrlFilters";
-import type { JobUrlFilterValues } from "@/lib/jobUrlFilters";
-import { CompanySummary } from "@/lib/companyTypes";
-import { Job, JobDateRange } from "@/lib/jobTypes";
-import {
-	filterJobsByDateRange,
-	filterJobsByDepartment,
-	filterJobsByKeyword,
-	filterJobsByLocation,
-	filterJobsByOrg,
-	normalizeJobDepartments,
-	normalizeJobKeywords,
-	normalizeJobLocations,
-} from "@/lib/jobFilterUtils";
-import {
-	hasActiveJobFilters,
-	rankJobs,
-	resolveRankingOptions,
-	type JobFilterState,
-} from "@/lib/jobRanking";
-import { recordAffinitySignal } from "@/lib/jobAffinity";
 import { useAffinityProfile } from "@/components/useAffinityProfile";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { CompanySummary } from "@/lib/companyTypes";
+import type { Job, JobDateRange, JobFilterState } from "@/lib/jobTypes";
+import {
+	filterJobs,
+	filterJobsByDateRange,
+	formatJobDate,
+	getDateRangeOptions,
+	getDepartmentOptions,
+	getJobLocationOptions,
+	getKeywordOptions,
+	getOrgOptions,
+	parseJobDate,
+	searchJobs,
+} from "@/lib/jobFilterUtils";
+import { hasActiveJobFilters, rankJobs, resolveRankingOptions } from "@/lib/jobRanking";
+import { recordAffinitySignal } from "@/lib/jobAffinity";
+import type { JobUrlFilterValues } from "@/lib/jobUrlFilters";
+import { cn } from "@/lib/utils";
 
 interface HomeClientProps {
+	/** Already ranked by the server. */
 	initialJobs: Job[];
-	/** 30-day total; null when the count query failed, never an implicit 0. */
+	/** null when the count query failed, never an implicit 0. */
 	visaJobCount: number | null;
-	/**
-	 * Always null in practice — page.tsx throws before rendering when the jobs
-	 * query fails, rather than caching an error page for an hour. Kept as the
-	 * seam for a future non-fatal degradation path; JobsList already renders
-	 * this state. Do not build logic that assumes it can be populated today.
-	 */
-	initialError?: string | null;
-	/** Name and logo only — supplies job-card logos, not a company listing. */
 	companies: CompanySummary[];
-	/** null when the company query failed, so the tab omits the number. */
 	companyCount: number | null;
 }
 
-export function HomeClient({
-	initialJobs,
-	visaJobCount,
-	initialError,
-	companies,
-	companyCount,
-}: HomeClientProps) {
-	const jobs = initialJobs;
-	const jobsError = initialError ?? null;
+const NO_FILTERS: JobFilterState = { locations: [], search: "" };
 
-	const [jobSelectedLocations, setJobSelectedLocations] = useState<string[]>([]);
-	const [jobSelectedKeyword, setJobSelectedKeyword] = useState<string | undefined>(undefined);
-	const [jobSelectedOrg, setJobSelectedOrg] = useState<string | undefined>(undefined);
-	const [jobSelectedDepartment, setJobSelectedDepartment] = useState<string | undefined>(undefined);
-	const [jobDateRange, setJobDateRange] = useState<JobDateRange | undefined>(undefined);
-	const [jobSearchQuery, setJobSearchQuery] = useState<string>("");
+const FACETS = { org: "orgs", keyword: "keywords", department: "departments" } as const;
 
+export function HomeClient({ initialJobs, visaJobCount, companies, companyCount }: HomeClientProps) {
+	const [filters, setFilters] = useState(NO_FILTERS);
 	const affinity = useAffinityProfile();
 
-	const searchFilteredJobs = useMemo(() => {
-		if (!jobSearchQuery) return jobs;
-
-		const query = jobSearchQuery.toLowerCase();
-		return jobs.filter((job) => {
-			const titleMatch = (job.job_title || "").toLowerCase().includes(query);
-			const orgMatch = (job.org || "").toLowerCase().includes(query);
-			const keywordMatch = normalizeJobKeywords(job.keywords).some((keyword) =>
-				keyword.toLowerCase().includes(query)
-			);
-			const locationMatch = normalizeJobLocations(job.location).some((location) =>
-				location.toLowerCase().includes(query)
-			);
-			const departmentMatch = normalizeJobDepartments(job.department).some((dept) =>
-				dept.toLowerCase().includes(query)
-			);
-
-			return titleMatch || orgMatch || keywordMatch || locationMatch || departmentMatch;
+	// Returning the same object for a no-op change avoids re-ranking, which would reset the page number.
+	const update = useCallback((change: Partial<JobFilterState>) => {
+		setFilters((current) => {
+			const keys = Object.keys(change) as Array<keyof JobFilterState>;
+			return keys.every((key) => current[key] === change[key]) ? current : { ...current, ...change };
 		});
-	}, [jobSearchQuery, jobs]);
-
-	const filteredJobs = useMemo(() => {
-		let filtered = searchFilteredJobs;
-		filtered = filterJobsByOrg(jobSelectedOrg, filtered);
-		filtered = filterJobsByLocation(jobSelectedLocations, filtered);
-		filtered = filterJobsByKeyword(jobSelectedKeyword, filtered);
-		filtered = filterJobsByDepartment(jobSelectedDepartment, filtered);
-		filtered = filterJobsByDateRange(jobDateRange, filtered);
-		return filtered;
-	}, [jobDateRange, jobSelectedDepartment, jobSelectedKeyword, jobSelectedLocations, jobSelectedOrg, searchFilteredJobs]);
-
-	const filterState: JobFilterState = useMemo(
-		() => ({
-			org: jobSelectedOrg,
-			keyword: jobSelectedKeyword,
-			department: jobSelectedDepartment,
-			dateRange: jobDateRange,
-			locations: jobSelectedLocations,
-			search: jobSearchQuery,
-		}),
-		[
-			jobDateRange,
-			jobSearchQuery,
-			jobSelectedDepartment,
-			jobSelectedKeyword,
-			jobSelectedLocations,
-			jobSelectedOrg,
-		]
+	}, []);
+	const setSearch = useCallback((search: string) => update({ search }), [update]);
+	// Both keys are always passed, so navigating to a URL without them clears the filters.
+	const applyUrlFilters = useCallback(
+		({ org, dateRange }: JobUrlFilterValues) => update({ org, dateRange }),
+		[update]
 	);
 
-	// Skipping this when nothing is filtered is the whole performance story:
-	// `initialJobs` arrived already ranked from the server, and every filter
-	// returns its input unchanged when unset, so `filteredJobs` is still that
-	// same ranked array. Ranking again would burn ~2ms on hydration to produce
-	// a result identical to what is already on screen.
-	// Two ways to end up ranking on the client: the visitor narrowed the feed,
-	// so the server's order no longer applies to what is on screen; or they have
-	// a stored profile, which the server could not know about. With neither -
-	// the common case, a first-time visitor landing from search - this returns
-	// the server-ranked array untouched and costs nothing.
+	const searchedJobs = useMemo(() => searchJobs(initialJobs, filters.search), [initialJobs, filters.search]);
+
 	const rankedJobs = useMemo(() => {
-		if (!affinity && !hasActiveJobFilters(filterState)) return filteredJobs;
-		return rankJobs(filteredJobs, { ...resolveRankingOptions(filterState), affinity });
-	}, [affinity, filteredJobs, filterState]);
+		const matches = filterJobs(searchedJobs, filters);
+		// The server already ranked the unfiltered feed, so most visits skip this.
+		if (!affinity && !hasActiveJobFilters(filters)) return matches;
+		return rankJobs(matches, { ...resolveRankingOptions(filters), affinity });
+	}, [affinity, searchedJobs, filters]);
 
-	const handleClearJobFilters = () => {
-		setJobSelectedLocations([]);
-		setJobSelectedKeyword(undefined);
-		setJobSelectedOrg(undefined);
-		setJobSelectedDepartment(undefined);
-		setJobDateRange(undefined);
-		setJobSearchQuery("");
+	const options = useMemo(
+		() => ({
+			locations: getJobLocationOptions(filterJobs(searchedJobs, filters, "locations")),
+			org: getOrgOptions(filterJobs(searchedJobs, filters, "org")),
+			keyword: getKeywordOptions(filterJobs(searchedJobs, filters, "keyword")),
+			department: getDepartmentOptions(filterJobs(searchedJobs, filters, "department")),
+			dateRange: getDateRangeOptions(filterJobs(searchedJobs, filters, "dateRange")),
+		}),
+		[searchedJobs, filters]
+	);
+
+	// Only explicit choices are remembered: never search text, cleared filters, or ?org= links.
+	const bind = (key: keyof typeof FACETS) => {
+		const value = filters[key];
+		return {
+			options: options[key],
+			selected: value ? [value] : [],
+			onChange: ([next]: string[]) => {
+				update({ [key]: next });
+				if (next) recordAffinitySignal(FACETS[key], next);
+			},
+		};
 	};
-
-	// Only explicit facet choices are recorded. Free-text search is deliberately
-	// excluded - it is noisy and may contain personal text that does not belong
-	// in storage. Clearing a filter records nothing either; it expresses the end
-	// of an interest, not a new one.
-	const handleOrgChange = useCallback((value: string | undefined) => {
-		setJobSelectedOrg(value);
-		if (value) recordAffinitySignal("orgs", value);
-	}, []);
-
-	const handleKeywordChange = useCallback((value: string | undefined) => {
-		setJobSelectedKeyword(value);
-		if (value) recordAffinitySignal("keywords", value);
-	}, []);
-
-	const handleDepartmentChange = useCallback((value: string | undefined) => {
-		setJobSelectedDepartment(value);
-		if (value) recordAffinitySignal("departments", value);
-	}, []);
-
-	const handleLocationsChange = useCallback((values: string[]) => {
-		setJobSelectedLocations(values);
-		values.forEach((value) => {
-			// Values arrive prefixed, e.g. "city:Ann Arbor, MI" or "state:MI".
-			const separator = value.indexOf(":");
-			const label = separator === -1 ? value : value.slice(separator + 1);
-			if (label) recordAffinitySignal("locations", label);
-		});
-	}, []);
-
-	// useCallback is load-bearing, not stylistic: JobUrlFilters lists this in an
-	// effect's dependency array, so a fresh function on every render would
-	// re-run that effect forever.
-	// Calls setJobSelectedOrg directly rather than handleOrgChange, deliberately:
-	// an employer arriving from a ?org= link expresses the card that was clicked,
-	// not a standing preference, and recording it would let one outbound click
-	// permanently skew the feed.
-	const applyUrlFilters = useCallback((values: JobUrlFilterValues) => {
-		setJobSelectedOrg(values.org);
-		setJobDateRange(values.dateRange);
-	}, []);
 
 	return (
 		<div className="min-h-screen bg-white font-sans text-slate-900">
@@ -193,37 +105,79 @@ export function HomeClient({
 					title="Your Alternative Path to H1B Sponsorship"
 					subtitle="Bring your skills to America's top universities, research institutes, and non-profits. Get your H1B sponsored while making a real-world impact."
 				>
-					<ExploreTabs
-						active="jobs"
-						jobCount={visaJobCount}
-						companyCount={companyCount}
-					/>
+					<ExploreTabs active="jobs" jobCount={visaJobCount} companyCount={companyCount} />
 				</Hero>
 
 				<FilterBar
-					mode="jobs"
-					jobs={searchFilteredJobs}
-					selectedLocations={jobSelectedLocations}
-					onLocationsChange={handleLocationsChange}
-					selectedKeyword={jobSelectedKeyword}
-					onKeywordChange={handleKeywordChange}
-					selectedOrg={jobSelectedOrg}
-					onOrgChange={handleOrgChange}
-					selectedDepartment={jobSelectedDepartment}
-					onDepartmentChange={handleDepartmentChange}
-					selectedDateRange={jobDateRange}
-					onDateRangeChange={setJobDateRange}
-					searchQuery={jobSearchQuery}
-					onSearchChange={setJobSearchQuery}
-					onClearFilters={handleClearJobFilters}
+					subject="jobs"
+					searchPlaceholder="Search by title, org, or skill..."
+					searchQuery={filters.search}
+					onSearchChange={setSearch}
+					stacked
+					filters={[
+						{
+							placeholder: "Location",
+							noun: "location",
+							width: "w-[160px]",
+							multiple: true,
+							groups: options.locations,
+							selected: filters.locations,
+							onChange: (locations) => {
+								update({ locations });
+								locations.forEach((value) =>
+									recordAffinitySignal("locations", value.slice(value.indexOf(":") + 1))
+								);
+							},
+						},
+						{ placeholder: "Employer", noun: "employer", width: "w-[180px]", ...bind("org") },
+						{ placeholder: "Skills", noun: "skill", width: "w-[160px]", ...bind("keyword") },
+						{ placeholder: "Department", noun: "department", width: "w-[160px]", ...bind("department") },
+					]}
+					extraFilter={(width = "w-[150px]") => (
+						<Select
+							value={filters.dateRange ?? "any"}
+							onValueChange={(value) =>
+								update({ dateRange: value === "any" ? undefined : (value as JobDateRange) })
+							}
+						>
+							<SelectTrigger className={cn("h-10 border-gray-200 text-sm font-medium", width)}>
+								<SelectValue placeholder="Date posted" />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="any">Any time</SelectItem>
+								{options.dateRange.map(({ value, label }) => (
+									<SelectItem key={value} value={value}>{label}</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					)}
+					summary={<Freshness jobs={searchedJobs} />}
+					onClear={hasActiveJobFilters(filters) ? () => setFilters(NO_FILTERS) : undefined}
 				/>
 
 				<div id="jobs" className="w-full max-w-7xl mx-auto px-7 md:px-[150px] pb-20 scroll-mt-4">
 					<div className="border-b border-gray-200 mb-4"></div>
-					<JobsList jobs={rankedJobs} error={jobsError} companies={companies} />
+					<JobsList jobs={rankedJobs} companies={companies} />
 				</div>
 			</main>
 			<Footer />
+		</div>
+	);
+}
+
+function Freshness({ jobs }: { jobs: Job[] }) {
+	const added = filterJobsByDateRange("24h", jobs).length;
+	const latest = Math.max(...jobs.map((job) => parseJobDate(job.job_posting_date)?.getTime() ?? 0));
+
+	return (
+		<div className="flex items-center gap-1.5 font-medium text-black">
+			{added > 0 && (
+				<>
+					<span className="text-green-700">{added} added yesterday</span>
+					<span className="text-gray-300">·</span>
+				</>
+			)}
+			{latest > 0 && <span className="text-gray-500">Updated {formatJobDate(new Date(latest))}</span>}
 		</div>
 	);
 }

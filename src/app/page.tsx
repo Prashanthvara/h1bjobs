@@ -62,7 +62,6 @@ export default async function HomePage() {
 		<HomeClient
 			initialJobs={rankedJobs}
 			visaJobCount={visaJobCount}
-			initialError={error}
 			companies={companies}
 			companyCount={companiesError ? null : companies.length}
 		/>

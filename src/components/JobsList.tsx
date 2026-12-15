@@ -14,7 +14,8 @@ import {
     PaginationPrevious,
 } from "@/components/ui/pagination";
 import { Job } from "@/lib/jobTypes";
-import { normalizeJobDepartments, normalizeJobKeywords, normalizeJobLocations, parseJobDate } from "@/lib/jobFilterUtils";
+import { splitList } from "@/lib/facets";
+import { formatJobDate, normalizeJobLocations, parseJobDate } from "@/lib/jobFilterUtils";
 import { getDepartmentColor, getDepartmentTextColor } from "@/lib/departmentColors";
 import { safeHref } from "@/lib/safeHref";
 import { CompanySummary } from "@/lib/companyTypes";
@@ -61,12 +62,7 @@ function formatDate(value?: string | null) {
     if (!value) return "Date not listed";
     const parsed = parseJobDate(value);
     if (!parsed) return value;
-
-    return new Intl.DateTimeFormat("en-US", {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-    }).format(parsed);
+    return formatJobDate(parsed);
 }
 
 function isRecent(value?: string | null, days = 2) {
@@ -167,8 +163,8 @@ export function JobsList({ jobs, error, companies = [] }: JobsListProps) {
 
     const cards: ReactNode[] = pagedJobs.map((job) => {
         const locations = normalizeJobLocations(job.location);
-        const keywords = normalizeJobKeywords(job.keywords);
-        const departments = normalizeJobDepartments(job.department);
+        const keywords = splitList(job.keywords);
+        const departments = splitList(job.department);
         const visibleKeywords = keywords.slice(0, 5);
         const remainingKeywords = keywords.length - visibleKeywords.length;
         const sortedKeywords = [...visibleKeywords].sort((a, b) => a.length - b.length);
