@@ -2,29 +2,13 @@ import Link from "next/link";
 import type { CompanyJobCount as CompanyJobCountValue } from "@/lib/companyJobCounts";
 
 interface CompanyJobCountProps {
-    /** Undefined when the employer has no jobs in the 30-day window. */
     count?: CompanyJobCountValue;
     className?: string;
 }
 
 /**
- * "● 47 open jobs · 6 added this week", linking to the jobs feed for that
- * employer.
- *
- * The link carries `range=30d` alongside the employer because `open` is a
- * 30-day figure. Without it the destination would show every job the feed
- * holds for the employer and land on a different number than the one clicked.
- *
- * The "added this week" clause is dropped rather than rendered as "0 added
- * this week", which reads as a negative signal about an employer that is in
- * fact hiring.
- *
- * The empty state names the feed, not the employer, and that wording is not
- * interchangeable with "No open jobs right now". The counts come from the
- * newest 1000 visa jobs, a window currently spanning about 20 days — an
- * employer can be hiring actively and still be absent from it (measured:
- * 2 of 18 companies on 2026-08-08). Claiming they have no openings would be
- * a statement we cannot support from this data.
+ * `range=30d` is in the link because `open` covers 30 days. The empty text says "in our feed" because the
+ * feed holds only the newest 1000 jobs, so the employer may well be hiring.
  */
 export function CompanyJobCount({ count, className = "" }: CompanyJobCountProps) {
     if (!count) {

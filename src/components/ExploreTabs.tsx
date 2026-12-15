@@ -2,24 +2,15 @@
 
 import Link, { useLinkStatus } from "next/link";
 
-/**
- * Inline feedback while a tab navigation is in flight.
- *
- * `useLinkStatus` must be rendered as a descendant of the <Link> it reports
- * on. Next skips the pending state entirely when the destination is already
- * in the prefetch cache, which — both routes being static and prefetched on
- * viewport entry — is the common case. This exists for the tail: a click that
- * lands before hydration, on a slow connection, or with prefetch suppressed.
- */
+/** useLinkStatus only works inside the <Link> it reports on. */
 function PendingHint() {
 	const { pending } = useLinkStatus();
 	return <span aria-hidden className={`nav-hint${pending ? " is-pending" : ""}`} />;
 }
 
 interface ExploreTabsProps {
-	/** Which route is currently rendering. Drives styling and aria-current. */
 	active: "jobs" | "companies";
-	/** null when unknown — the tab omits the number rather than showing 0. */
+	/** Null hides the number. */
 	jobCount: number | null;
 	companyCount: number | null;
 }
@@ -27,13 +18,7 @@ interface ExploreTabsProps {
 const TAB_BASE =
 	"flex-1 md:flex-none px-4 py-2 text-sm font-bold rounded-full transition-colors inline-flex items-center justify-center";
 
-/**
- * The Jobs / Companies switcher.
- *
- * These are real anchors, not buttons. That is the point: a click handler is
- * invisible to search crawlers, so a button here would leave /companies
- * undiscoverable and defeat the reason the route exists.
- */
+/** Links rather than buttons, so search engines can find /companies. */
 export function ExploreTabs({ active, jobCount, companyCount }: ExploreTabsProps) {
 	const tabs = [
 		{ key: "jobs" as const, href: "/", label: "Explore Jobs", count: jobCount },
@@ -52,21 +37,14 @@ export function ExploreTabs({ active, jobCount, companyCount }: ExploreTabsProps
 						key={tab.key}
 						href={tab.href}
 						aria-current={isActive ? "page" : undefined}
-						// The href stays on the active tab so crawlers still see a
-						// complete pair of links, but the click is suppressed: the
-						// control this replaced was a no-op when already selected,
-						// and letting it navigate to the current URL would scroll a
-						// reading user back to the top for nothing. A self-link
-						// carries no crawl value, so blocking the click costs none.
+						// Clicking the current tab would only scroll the reader back to the top.
 						onClick={isActive ? (event) => event.preventDefault() : undefined}
 						className={`${TAB_BASE} ${isActive ? "bg-black text-white shadow-sm" : "text-black hover:text-black"}`}
 					>
 						{tab.label}
 						{tab.count !== null && (
 							<span className={`ml-2 text-xs ${isActive ? "text-white/70" : "text-gray-400"}`}>
-								{/* Locale pinned: the count is baked into static HTML at
-								    build time, so letting the client format it in its own
-								    locale ("1.262" vs "1,262") is a hydration mismatch. */}
+								{/* Fixed locale: the server and browser must format this the same way. */}
 								{tab.count.toLocaleString("en-US")}
 							</span>
 						)}

@@ -13,7 +13,6 @@ const DESCRIPTION =
 
 const THEMES = ["light", "dark"].map((theme) => ({ theme, media: `(prefers-color-scheme: ${theme})` }));
 
-// Outfit is a variable font: one file covers all weights.
 const outfit = Outfit({
   variable: "--font-outfit",
   subsets: ["latin"],
@@ -56,12 +55,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    // data-scroll-behavior is required because globals.css sets
-    // `scroll-behavior: smooth` on <html>. Next currently disables smooth
-    // scrolling during route transitions automatically, but warns that future
-    // versions will not — without it, the tab navigation added with /companies
-    // would eventually animate the scroll reset instead of jumping.
-    // https://nextjs.org/docs/messages/missing-data-scroll-behavior
+    // Keeps page changes from animating the scroll to top, given the smooth scrolling in globals.css.
     <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth">
       <head />
       <body className={`${outfit.variable} antialiased`}>

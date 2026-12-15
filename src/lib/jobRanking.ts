@@ -3,23 +3,12 @@ import { splitList } from "@/lib/facets";
 import { normalizeOrgName } from "@/lib/orgName";
 
 export interface RankingWeights {
-	/** Days of apparent age added per job already placed from the same employer. */
 	orgPenalty: number;
-	/** Days of apparent age added per job already placed from the same department. */
 	deptPenalty: number;
-	/** Days of apparent age removed for a perfect affinity match. */
 	affinityBoost: number;
 }
 
-/**
- * Tuned against the live feed on 2026-08-17. These values took page 1 from 7
- * employers / 9 departments / 11 cards from one employer to 17 / 14 / 3, while
- * keeping every page-1 card on the newest or second-newest posting date.
- *
- * The units are days, which is what makes them legible: an employer's second
- * job on page 1 is treated as 1.2 days staler than its first, so a genuinely
- * newer batch still outranks an older one.
- */
+/** Days of apparent age: an employer's second job ranks as if 1.2 days older, so newer batches still win. */
 export const DEFAULT_RANKING_WEIGHTS: RankingWeights = {
 	orgPenalty: 1.2,
 	deptPenalty: 0.6,
@@ -30,37 +19,19 @@ export interface RankJobsOptions {
 	orgPenalty?: number;
 	deptPenalty?: number;
 	affinityBoost?: number;
-	/** Returns 0..1 for how well a job matches the visitor's stored profile. */
+	/** 0..1: how well a job matches the visitor's stored profile. */
 	affinity?: ((job: Job) => number) | null;
 }
 
-/**
- * The single department a job is grouped under.
- *
- * A job can list several; grouping needs exactly one, so the first wins. Jobs
- * with no department share the empty key, which is correct — they are
- * genuinely one undifferentiated group for spreading purposes.
- */
 export function departmentRankKey(job: Job): string {
 	return splitList(job.department)[0] ?? "";
 }
 
 const MS_PER_DAY = 86_400_000;
 
-/**
- * Jobs with no usable date sort below everything real, without NaN poisoning
- * the comparisons. Larger than any plausible age in days.
- */
 const MISSING_DATE_AGE = 1e6;
 
-/**
- * Separates the two halves of a group key.
- *
- * A NUL rather than a printable character because department names are free
- * text from the scraper: with a space, employer "a b" plus department "c"
- * would key identically to employer "a" plus department "b c", silently
- * merging two groups into one and weakening the spread.
- */
+/** NUL, so free-text names containing the separator can't merge two groups. */
 const GROUP_KEY_SEPARATOR = "\u0000";
 
 interface PlacementCounter {
@@ -69,9 +40,9 @@ interface PlacementCounter {
 
 interface RankItem {
 	job: Job;
-	/** Age in days, already reduced by any affinity boost. Fixed per job. */
+	/** Age in days, minus any affinity boost. */
 	base: number;
-	/** Intrinsic tiebreak rank; lower wins. */
+	/** Lower wins. */
 	tie: number;
 }
 
@@ -83,14 +54,8 @@ interface RankGroup {
 }
 
 /**
- * Posting date as a timezone-independent timestamp.
- *
- * Deliberately NOT `parseJobDate` from jobFilterUtils, which resolves a bare
- * `YYYY-MM-DD` to local midnight. Ranking runs on the server (UTC on Workers)
- * to produce the cached HTML and may run again in the visitor's browser; if the
- * two computed different ages across a DST boundary they would produce
- * different orders and the page would visibly reshuffle on hydration.
- * `Date.parse` treats a bare date as UTC per spec, so both agree.
+ * Not parseJobDate, which uses local midnight: the server (UTC) and the browser must compute the
+ * same ages, or the list would reshuffle when the page loads.
  */
 function postingTimestamp(value: Job["job_posting_date"]): number | null {
 	if (!value) return null;
@@ -98,14 +63,7 @@ function postingTimestamp(value: Job["job_posting_date"]): number | null {
 	return Number.isNaN(parsed) ? null : parsed;
 }
 
-/**
- * Position of each job in a `job_id`-descending ordering.
- *
- * Ties are broken on this rather than on array position so that ranking does
- * not depend on the order the caller happened to pass jobs in — the property
- * that makes rankJobs idempotent and lets the server's order and the client's
- * agree. Descending matches the existing `job_id` tiebreaker in fetchVisaJobs.
- */
+/** Breaks ties by job_id, so the result doesn't depend on input order. */
 function buildTiebreakRanks(jobs: Job[]): number[] {
 	const order = jobs.map((_, index) => index);
 	order.sort((a, b) => {
@@ -132,23 +90,11 @@ function counterFor(counters: Map<string, PlacementCounter>, key: string): Place
 }
 
 /**
- * Orders a job list so the top of the page spreads across employers and
- * departments instead of showing one employer's scraped batch.
+ * Spreads the top of the list across employers and departments. Repeatedly places the job with the lowest
+ * `age + orgPenalty * (employer's jobs placed) + deptPenalty * (department's jobs placed) - affinity boost`.
  *
- * Each job scores `age + orgPenalty * (jobs already placed from this employer)
- * + deptPenalty * (same for its department) - affinityBoost * affinity`, and
- * the lowest score is placed next. Scoring every remaining job at every step
- * would be O(n^2) — roughly 360ms for 1000 jobs, far too slow to run when a
- * filter changes.
- *
- * The speedup rests on one observation: within a single (employer, department)
- * group, both penalty counters are identical for every member, so that group's
- * lowest scorer is always its oldest unplaced job. The best candidate overall
- * is therefore always the head of some group, and each step scans ~150 group
- * heads rather than 1000 jobs. The result is the exact greedy order, measured
- * at 1.77ms for 1000 jobs.
- *
- * Returns a new array; the input is not mutated.
+ * Within one (employer, department) group the penalties are equal, so only each group's first remaining
+ * job needs checking. That keeps 1000 jobs around 2ms, fast enough to rerun on every filter change.
  */
 export function rankJobs(jobs: Job[], options: RankJobsOptions = {}): Job[] {
 	const count = jobs.length;
@@ -163,9 +109,7 @@ export function rankJobs(jobs: Job[], options: RankJobsOptions = {}): Job[] {
 
 	const tiebreak = buildTiebreakRanks(jobs);
 
-	// Age is measured from the newest job in this list, not from the wall clock,
-	// so the scale stays meaningful for a filtered subset whose newest job is
-	// weeks old.
+	// Relative to the newest job rather than today, so a filtered list of old jobs still ranks sensibly.
 	let newest = 0;
 	for (const job of jobs) {
 		const timestamp = postingTimestamp(job.job_posting_date);
@@ -200,8 +144,6 @@ export function rankJobs(jobs: Job[], options: RankJobsOptions = {}): Job[] {
 		group.items.push({ job, base: age - boost, tie: tiebreak[index] });
 	}
 
-	// Sorting each group up front is what lets the selection loop read only
-	// `items[head]` — the group's best remaining candidate by construction.
 	for (const group of groups.values()) {
 		group.items.sort((a, b) => a.base - b.base || a.tie - b.tie);
 	}
@@ -228,8 +170,6 @@ export function rankJobs(jobs: Job[], options: RankJobsOptions = {}): Job[] {
 			}
 		}
 
-		// Unreachable while any group has items left, which the loop bound
-		// guarantees; the check keeps the non-null assertion honest.
 		if (!best) break;
 
 		ranked[placed] = best.items[best.head].job;
@@ -241,13 +181,6 @@ export function rankJobs(jobs: Job[], options: RankJobsOptions = {}): Job[] {
 	return ranked;
 }
 
-/**
- * Whether the visitor has narrowed the feed at all.
- *
- * When this is false and there is no affinity profile, the list the client
- * holds is still exactly what the server ranked, so the client can skip
- * ranking entirely. That is what keeps a first-time visitor's load free.
- */
 export function hasActiveJobFilters(state: JobFilterState): boolean {
 	return Boolean(
 		state.org ||
@@ -260,26 +193,8 @@ export function hasActiveJobFilters(state: JobFilterState): boolean {
 }
 
 /**
- * Ranking weights appropriate to the current filters.
- *
- * A penalty exists to spread results across a facet. Once the visitor pins that
- * facet the spreading is pointless — every result already shares the value —
- * and the penalty would just reorder their results against posting date for no
- * reason. So a pinned facet zeroes its own penalty and leaves the other alone.
- *
- * A date range deliberately zeroes nothing. It pins neither employer nor
- * department, so spreading across both still makes sense. Note what a narrow
- * range does to the balance though: "Last 24 hours" collapses every age to
- * roughly zero, which leaves the penalties as the only term with any say. That
- * is the intended result — within a single day there is no recency to respect,
- * so pure diversity is the right ordering.
- *
- * Affinity is likewise left alone, and is close to inert on a pinned facet by
- * construction rather than by a special case: if every result is a Research
- * job, that facet contributes near-identical weight to every job and cannot
- * change their relative order. The other three facets still discriminate
- * inside the filtered set, which is what a visitor filtering to Research and
- * having a Yale preference should get.
+ * Filtering to one employer or department makes spreading across it pointless, so its penalty is dropped
+ * and those results stay in date order.
  */
 export function resolveRankingOptions(state: JobFilterState): RankJobsOptions {
 	return {

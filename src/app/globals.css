@@ -67,10 +67,7 @@
 	}
 }
 
-/* Inline pending hint for <Link> navigations — see ExploreTabs.tsx.
-   Always rendered at a fixed size and toggled via opacity, so showing it can
-   never shift layout. The 100ms animation delay means a navigation that
-   resolves from the prefetch cache never flashes the dot. */
+/* Dot shown in ExploreTabs while a page loads. The delay keeps it from flashing on instant loads. */
 .nav-hint {
 	display: inline-block;
 	width: 0.4em;

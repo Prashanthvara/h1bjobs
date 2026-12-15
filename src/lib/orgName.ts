@@ -1,23 +1,6 @@
 /**
- * The join key between `company.name` and `job.org`.
- *
- * There is no foreign key between the two tables — `job.org` is whatever the
- * scraper found on the listing — so "the same employer" is decided here and
- * nowhere else. Both the per-company counts (companyJobCounts.ts) and the
- * employer filter on the jobs page (jobFilterUtils.ts) call this, which is
- * what makes the number on a company card agree with the list behind its
- * link. Loosening this function widens both at once; that is deliberate.
- *
- * Punctuation is removed rather than mapped, so "St. Jude" and "St Jude"
- * collapse together. Only a LEADING "the" is dropped — "Museum of the City of
- * New York" must keep its own.
- *
- * Apostrophes are deleted in a separate pass BEFORE the rest of the
- * punctuation becomes whitespace. Folding them in with everything else would
- * split a word in half — "Children's" would normalize to "children s" and stop
- * matching "Childrens", which is exactly the near-miss spelling this function
- * exists to absorb. Both the straight and the typographic apostrophe are
- * handled; scrapers emit either.
+ * The only link between `company.name` and `job.org`, which have no shared key. Job counts and the
+ * employer filter both depend on it. Apostrophes go first, so "Children's" matches "Childrens".
  */
 export function normalizeOrgName(value: string | null | undefined): string {
 	if (!value) return "";
@@ -31,18 +14,8 @@ export function normalizeOrgName(value: string | null | undefined): string {
 }
 
 /**
- * One display spelling per normalized employer, chosen by frequency.
- *
- * The feed contains the same employer under several spellings. Whichever one
- * this returns is what appears in the employer dropdown and what goes into the
- * `?org=` link, so it must not change between two runs over the same data:
- * frequency first, then collation to break ties.
- *
- * `caseFirst: "upper"` is not cosmetic sugar on the tiebreak. ICU's default
- * collation sorts lowercase ahead of uppercase, so a plain `localeCompare`
- * would resolve a tie between "Stanford University" and "stanford university"
- * in favour of the lowercase one and print that in the dropdown. Both orders
- * are deterministic; this one also picks the spelling worth showing.
+ * The most common spelling of each employer, keyed by normalized name.
+ * On a tie, caseFirst picks "Yale University" over "yale university".
  */
 export function pickOrgRepresentatives(
 	orgs: ReadonlyArray<string | null | undefined>

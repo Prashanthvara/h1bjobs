@@ -122,8 +122,8 @@ many arrived this week (7 days), linking to `/?org=<employer>&range=30d`.
 
 The counts are **not** a database aggregate. They are computed over the same
 1000-row window the home page renders — `fetchVisaJobOrgDates` in
-`src/lib/jobData.ts` copies `fetchVisaJobs`'s predicate and ordering, down to
-the `job_id` tiebreaker that keeps the two queries returning the same rows.
+`src/lib/siteData.ts` runs the same query as `fetchVisaJobs`, down to the
+`job_id` tiebreaker that keeps the two queries returning the same rows.
 A `group by` would count rows the destination cannot display, so a card would
 advertise a number its own link contradicts.
 
@@ -137,6 +137,7 @@ which employers those are:
 npm run check:orgs
 ```
 
+It needs Node 22.18 or newer, which can import the site's TypeScript directly.
 It prints the companies that matched no job, and the `job.org` values that
 matched no company. A pair that differs only in spelling is a real join bug; a
 company in neither list is simply outside the fetched window.

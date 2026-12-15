@@ -3,32 +3,13 @@ import { normalizeOrgName } from "@/lib/orgName";
 import { splitList } from "@/lib/facets";
 import { normalizeJobLocations } from "@/lib/jobFilterUtils";
 
-/**
- * Where the visitor's feed preferences live.
- *
- * localStorage, deliberately not a cookie. Reading a cookie on `/` means
- * calling `cookies()` in the server component, which opts the route out of
- * static rendering and turns an hourly-cached page into a per-request render.
- * localStorage also never leaves the browser and adds nothing to request size.
- *
- * The `v1` suffix is the migration story: a future shape change bumps the key
- * and old profiles are simply never read again.
- */
+/** localStorage, not a cookie: reading a cookie would stop the home page from being cached. Bump v1 if the shape changes. */
 export const AFFINITY_STORAGE_KEY = "h1b:affinity:v1";
 
-/**
- * How long it takes a recorded interest to lose half its pull.
- *
- * Job searches change. Two weeks means a visitor who pivots from clinical roles
- * to research sees the feed follow them within a couple of visits, while a
- * steady interest keeps compounding.
- */
 export const AFFINITY_HALF_LIFE_DAYS = 14;
 
-/** Entries kept per facet, strongest first. Bounds both storage and skew. */
 export const AFFINITY_MAX_ENTRIES = 20;
 
-/** Weights below this are indistinguishable from noise and get dropped. */
 const AFFINITY_MIN_WEIGHT = 0.05;
 
 const MS_PER_DAY = 86_400_000;
@@ -39,7 +20,7 @@ const FACETS: readonly AffinityFacet[] = ["orgs", "departments", "locations", "k
 
 export interface AffinityProfile {
 	v: 1;
-	/** Epoch ms of the last write, used to compute decay on read. */
+	/** When the weights were last written, in epoch ms. */
 	updated: number;
 	orgs: Record<string, number>;
 	departments: Record<string, number>;
@@ -47,11 +28,7 @@ export interface AffinityProfile {
 	keywords: Record<string, number>;
 }
 
-/**
- * Employers are stored under the same normalized key the feed joins on, so a
- * preference recorded from the dropdown still matches jobs that spell the
- * employer differently. The other facets are stored as displayed.
- */
+/** Employers use the normalized name, so a saved preference matches every spelling. */
 function storageKeyFor(facet: AffinityFacet, value: string): string {
 	const trimmed = value.trim();
 	if (!trimmed) return "";
@@ -77,12 +54,6 @@ function isEmpty(profile: AffinityProfile): boolean {
 	return FACETS.every((facet) => Object.keys(profile[facet]).length === 0);
 }
 
-/**
- * Applies time decay and the per-facet cap.
- *
- * Decay is computed on read from `updated` rather than on a timer, so a profile
- * that has sat untouched for a month is already faded the moment it is loaded.
- */
 function decayProfile(profile: AffinityProfile, now: number): AffinityProfile {
 	const elapsedDays = Math.max(now - profile.updated, 0) / MS_PER_DAY;
 	const factor = Math.pow(0.5, elapsedDays / AFFINITY_HALF_LIFE_DAYS);
@@ -107,14 +78,7 @@ function defaultStorage(): Storage | null {
 	}
 }
 
-/**
- * The visitor's stored preferences, decayed to `now`.
- *
- * Returns null for absent, corrupt, future-versioned, or fully-decayed
- * profiles — all cases where the caller should simply not personalize. Every
- * storage access is guarded: Safari private mode throws, and losing a
- * preference must never break the feed.
- */
+/** Null when there is nothing usable. Storage access can throw, e.g. in Safari private mode. */
 export function readAffinityProfile(
 	storage: Storage | null = defaultStorage(),
 	now: number = Date.now()
@@ -153,14 +117,7 @@ export function readAffinityProfile(
 	return isEmpty(decayed) ? null : decayed;
 }
 
-/**
- * Records that the visitor filtered by a value.
- *
- * Only facet filters reach here — never free-text search, which is noisy and
- * may contain personal text that does not belong in storage. Existing weights
- * are decayed before the new signal is added, so one signal today always
- * outweighs one signal a month ago.
- */
+/** Pass only explicit filter choices: search text may be personal. */
 export function recordAffinitySignal(
 	facet: AffinityFacet,
 	value: string,
@@ -181,7 +138,7 @@ export function recordAffinitySignal(
 	try {
 		storage.setItem(AFFINITY_STORAGE_KEY, JSON.stringify(capped));
 	} catch {
-		// Quota exceeded or storage disabled. Personalization is a nicety.
+		// Storage is full or disabled. Losing a preference is fine.
 	}
 }
 
@@ -200,15 +157,7 @@ function facetValuesOf(job: Job, facet: AffinityFacet): string[] {
 	}
 }
 
-/**
- * Turns a profile into the 0..1 score `rankJobs` multiplies by `affinityBoost`.
- *
- * Each facet contributes its best match normalized against that facet's own
- * strongest weight, and the four are averaged. Normalizing per facet keeps the
- * scale stable no matter how many signals a visitor has accumulated; averaging
- * rather than summing keeps a single strong match from dominating the way four
- * matches should.
- */
+/** Averages the four facets, each scaled by its own strongest weight, so the score stays within 0..1. */
 export function buildAffinityFn(profile: AffinityProfile): (job: Job) => number {
 	const maxima = new Map<AffinityFacet, number>();
 	for (const facet of FACETS) {

@@ -1,17 +1,6 @@
 /**
- * Reads the revalidation secret, preferring the Authorization header.
- *
- * Header form is preferred because query strings are recorded in Cloudflare
- * Workers Logs (observability is enabled in wrangler.jsonc), server access logs
- * and browser history. The ?secret= form is still accepted so existing callers
- * keep working.
- *
- * MIGRATION: dual-accept is a transition state, not the destination. While the
- * query fallback exists, any caller still using it keeps writing the secret into
- * Workers Logs. Once every caller sends `Authorization: Bearer`, change the last
- * line to `return "";` and drop the searchParams argument at the call site.
- *
- * Deliberately free of next/* imports so it can be unit tested in isolation.
+ * The header is preferred because query strings end up in logs. Once every caller sends the header,
+ * drop the ?secret= fallback.
  */
 export function extractSecret(headers: Headers, querySecret: string | null): string {
 	const authorization = headers.get("authorization") ?? "";

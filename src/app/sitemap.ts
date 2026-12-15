@@ -3,10 +3,9 @@ import { getSiteUrl } from "@/lib/siteUrl";
 
 const normalizedSiteUrl = getSiteUrl();
 
-// Evaluated once at module load (build time or ISR revalidation) — stable per deployment cycle
 const dynamicLastModified = new Date();
 
-// Hardcoded to the date /about content was last meaningfully changed
+// Update when the /about text changes.
 const aboutLastModified = new Date(2026, 2, 13); // 2026-03-13
 
 export const revalidate = 86400;
