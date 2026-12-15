@@ -113,9 +113,13 @@ export function FilterBar(props: FilterBarProps) {
         return () => clearTimeout(handler);
     }, [localSearchQuery, onSearchChange]);
 
-    useEffect(() => {
+    // Follow the parent when it changes the query itself, e.g. "Clear". Adjusted
+    // during render rather than in an effect, so the old text never paints.
+    const [syncedSearchQuery, setSyncedSearchQuery] = useState(searchQuery);
+    if (syncedSearchQuery !== searchQuery) {
+        setSyncedSearchQuery(searchQuery);
         setLocalSearchQuery(searchQuery);
-    }, [searchQuery]);
+    }
 
     const hasActiveFilters = (() => {
         if (props.mode === "jobs") {
