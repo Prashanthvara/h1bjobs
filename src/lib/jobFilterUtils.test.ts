@@ -1,153 +1,80 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
-    getJobLocationOptions,
-    getDateRangeOptions,
-    filterJobsByDateRange,
-    getOrgOptions,
-    filterJobsByOrg,
+	filterJobs,
+	filterJobsByOrg,
+	getDateRangeOptions,
+	getJobLocationOptions,
+	getKeywordOptions,
+	getOrgOptions,
+	searchJobs,
 } from "./jobFilterUtils";
 import type { Job } from "./jobTypes";
 
-const job = (locations: string[]) => ({ location: locations }) as Job;
+const job = (fields: Partial<Job>) => fields as Job;
+const none = { locations: [], search: "" };
 
-function findOption(groups: ReturnType<typeof getJobLocationOptions>, value: string) {
-    for (const group of groups) {
-        const hit = group.options.find((o) => o.value === value);
-        if (hit) return hit;
-    }
-    return undefined;
-}
+describe("dropdown options", () => {
+	it("counts a job once per state, even when it lists two of its cities", () => {
+		const jobs = [job({ location: ["Ann Arbor, MI", "Detroit, MI"] }), job({ location: ["Detroit, MI", "Remote"] })];
+		expect(getJobLocationOptions(jobs)).toEqual([
+			{
+				label: "Michigan",
+				options: [
+					{ value: "state:MI", label: "Michigan", count: 2 },
+					{ value: "city:Ann Arbor, MI", label: "Ann Arbor, MI", count: 1 },
+					{ value: "city:Detroit, MI", label: "Detroit, MI", count: 2 },
+				],
+			},
+		]);
+	});
 
-describe("getJobLocationOptions counts", () => {
-    it("counts jobs per city", () => {
-        const groups = getJobLocationOptions([
-            job(["Ann Arbor, MI"]),
-            job(["Ann Arbor, MI"]),
-            job(["Detroit, MI"]),
-        ]);
-        expect(findOption(groups, "city:Ann Arbor, MI")?.count).toBe(2);
-        expect(findOption(groups, "city:Detroit, MI")?.count).toBe(1);
-    });
+	it("sorts by count, then name", () => {
+		const jobs = [job({ keywords: ["SQL", "R"] }), job({ keywords: "SQL, Python" })];
+		expect(getKeywordOptions(jobs).map((option) => option.label)).toEqual(["SQL (2)", "Python (1)", "R (1)"]);
+	});
 
-    it("counts a state as distinct jobs, not the sum of its cities", () => {
-        // This job lists two cities in the same state. Summing city counts would
-        // report 3 for MI; the union that clicking the state actually produces is 2.
-        const groups = getJobLocationOptions([
-            job(["Ann Arbor, MI", "Detroit, MI"]),
-            job(["Detroit, MI"]),
-        ]);
-        expect(findOption(groups, "city:Ann Arbor, MI")?.count).toBe(1);
-        expect(findOption(groups, "city:Detroit, MI")?.count).toBe(2);
-        expect(findOption(groups, "state:MI")?.count).toBe(2);
-    });
+	it("merges employer spellings and skips blanks", () => {
+		const jobs = [job({ org: "Yale" }), job({ org: "Yale" }), job({ org: "the yale" }), job({ org: null })];
+		expect(getOrgOptions(jobs)).toEqual([{ value: "Yale", label: "Yale", count: 3 }]);
+	});
 
-    it("counts a job once per state even when it lists a non-state location too", () => {
-        const groups = getJobLocationOptions([job(["Redwood City, CA", "Remote"])]);
-        expect(findOption(groups, "state:CA")?.count).toBe(1);
-    });
-
-    it("keeps labels free of the count so the multi-select trigger stays correct", () => {
-        const groups = getJobLocationOptions([job(["Ann Arbor, MI"])]);
-        expect(findOption(groups, "city:Ann Arbor, MI")?.label).toBe("Ann Arbor, MI");
-        expect(findOption(groups, "state:MI")?.label).toBe("Michigan");
-    });
+	it("counts each date range", () => {
+		const dated = [0, 3, 20, 200].map((days) => {
+			const date = new Date();
+			date.setDate(date.getDate() - days);
+			return job({ job_posting_date: date.toLocaleDateString("en-CA") });
+		});
+		expect(getDateRangeOptions(dated).map((option) => option.label)).toEqual([
+			"Last 24 hours (1)",
+			"Last 7 days (2)",
+			"Last 30 days (3)",
+		]);
+	});
 });
 
-describe("getDateRangeOptions", () => {
-    function daysAgo(n: number): string {
-        const d = new Date();
-        d.setDate(d.getDate() - n);
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-            d.getDate()
-        ).padStart(2, "0")}`;
-    }
+describe("filters", () => {
+	const a = job({ job_id: "a", org: "The Yale", keywords: ["SQL"], department: "Research, Data", location: ["Reno, NV", "Remote - NC"] });
+	const b = job({ job_id: "b", org: "Duke", keywords: ["R"], department: "Data", location: "Durham, NC" });
 
-    const dated = (date: string) => ({ job_posting_date: date }) as Job;
+	it("returns the same array when nothing is set", () => {
+		const jobs = [a, b];
+		expect(filterJobs(jobs, none)).toBe(jobs);
+		expect(searchJobs(jobs, "")).toBe(jobs);
+	});
 
-    it("labels each range with its own result count", () => {
-        const options = getDateRangeOptions([
-            dated(daysAgo(0)),
-            dated(daysAgo(3)),
-            dated(daysAgo(20)),
-            dated(daysAgo(200)),
-        ]);
-        const byValue = Object.fromEntries(options.map((o) => [o.value, o.label]));
-        expect(byValue["24h"]).toBe("Last 24 hours (1)");
-        expect(byValue["7d"]).toBe("Last 7 days (2)");
-        expect(byValue["30d"]).toBe("Last 30 days (3)");
-    });
+	it("applies every filter, and can skip one", () => {
+		const filters = { ...none, department: "Data", keyword: "SQL", locations: ["state:NC", "city:Reno, NV"] };
+		expect(filterJobs([a, b], filters)).toEqual([a]);
+		expect(filterJobs([a, b], filters, "keyword")).toEqual([a, b]);
+		expect(filterJobs([a, b], { ...none, locations: ["state:NC"] })).toEqual([b]);
+	});
 
-    it("returns exactly the three ranges, and no 'Any time' entry", () => {
-        expect(getDateRangeOptions([]).map((o) => o.value)).toEqual(["24h", "7d", "30d"]);
-    });
+	it("matches employers across spellings, and treats blank as unset", () => {
+		expect(filterJobsByOrg("yale", [a, b])).toEqual([a]);
+		expect(filterJobsByOrg("  ", [a, b])).toEqual([a, b]);
+	});
 
-    it("counts agree with filterJobsByDateRange for the same input", () => {
-        const jobs = [dated(daysAgo(0)), dated(daysAgo(3)), dated(daysAgo(20))];
-        for (const value of ["24h", "7d", "30d"] as const) {
-            const expected = filterJobsByDateRange(value, jobs).length;
-            const label = getDateRangeOptions(jobs).find((o) => o.value === value)!.label;
-            expect(label).toContain(`(${expected})`);
-        }
-    });
-});
-
-describe("getOrgOptions", () => {
-    const job = (org: string | null) => ({ org }) as Job;
-
-    it("returns one option per employer, with its job count", () => {
-        const options = getOrgOptions([job("Stanford University"), job("Stanford University")]);
-        expect(options).toEqual([{ value: "Stanford University", label: "Stanford University", count: 2 }]);
-    });
-
-    it("merges spelling variants into a single option", () => {
-        const options = getOrgOptions([job("Stanford University"), job("stanford university")]);
-        expect(options).toHaveLength(1);
-        expect(options[0].count).toBe(2);
-    });
-
-    it("sorts by count descending, then alphabetically", () => {
-        const options = getOrgOptions([
-            job("Yale University"),
-            job("Stanford University"),
-            job("Stanford University"),
-            job("Amherst College"),
-        ]);
-        expect(options.map((o) => o.label)).toEqual([
-            "Stanford University",
-            "Amherst College",
-            "Yale University",
-        ]);
-    });
-
-    it("skips jobs with no employer", () => {
-        expect(getOrgOptions([job(null), job("")])).toEqual([]);
-    });
-});
-
-describe("filterJobsByOrg", () => {
-    const job = (org: string | null) => ({ org }) as Job;
-
-    it("returns every job when no employer is selected", () => {
-        const jobs = [job("Stanford University"), job("Yale University")];
-        expect(filterJobsByOrg(undefined, jobs)).toHaveLength(2);
-    });
-
-    it("keeps only the selected employer", () => {
-        const jobs = [job("Stanford University"), job("Yale University")];
-        expect(filterJobsByOrg("Stanford University", jobs)).toEqual([jobs[0]]);
-    });
-
-    it("matches spelling variants, so the count behind a link is the count on it", () => {
-        const jobs = [job("stanford university"), job("The Stanford University"), job("Yale University")];
-        expect(filterJobsByOrg("Stanford University", jobs)).toHaveLength(2);
-    });
-
-    it("returns nothing for an employer that is not in the feed", () => {
-        expect(filterJobsByOrg("Nonexistent College", [job("Yale University")])).toEqual([]);
-    });
-
-    it("treats a blank selection as no selection", () => {
-        const jobs = [job("Stanford University")];
-        expect(filterJobsByOrg("   ", jobs)).toHaveLength(1);
-    });
+	it("searches employer, skills, location, and department", () => {
+		expect(["yale", "sql", "reno", "research"].map((query) => searchJobs([a, b], query))).toEqual([[a], [a], [a], [a]]);
+	});
 });
