@@ -30,7 +30,7 @@ Researchers, engineers, physicians, academics, and other skilled professionals o
 
 ## Tech stack
 
-- Next.js 15 (App Router, React 19, TypeScript)
+- Next.js 16 (App Router, React 19, TypeScript)
 - Tailwind CSS 4 with Radix UI primitives
 - Supabase (PostgreSQL) for job and company data
 - Cloudflare Workers via OpenNext for deployment

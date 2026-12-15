@@ -113,9 +113,13 @@ export function JobsList({ jobs, error, companies = [] }: JobsListProps) {
     const [currentPage, setCurrentPage] = useState(1);
     const [sponsored, setSponsored] = useState<[SponsoredJob, SponsoredJob] | null>(null);
 
-    useEffect(() => {
+    // Back to page 1 whenever the list changes. Adjusted during render rather
+    // than in an effect, so the old page of the new list never renders.
+    const [pagedList, setPagedList] = useState(jobs);
+    if (pagedList !== jobs) {
+        setPagedList(jobs);
         setCurrentPage(1);
-    }, [jobs]);
+    }
 
     const orgLogoMap = useMemo(() => buildOrgLogoMap(companies), [companies]);
 
@@ -125,6 +129,7 @@ export function JobsList({ jobs, error, companies = [] }: JobsListProps) {
     // Picked client-side after mount (Math.random during SSR would cause a
     // hydration mismatch); re-picked on page change so each page turn rotates.
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- must wait for mount, see above
         setSponsored(pickTwoSponsoredJobs());
     }, [safePage]);
 
