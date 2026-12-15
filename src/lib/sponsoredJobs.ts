@@ -27,7 +27,8 @@ export const SPONSORED_JOBS = LISTINGS.map(({ id, title, pay, field }) => ({
 export type SponsoredJob = (typeof SPONSORED_JOBS)[number];
 
 // Call only in the browser: a random pick during server rendering would break hydration.
-export function pickTwoSponsoredJobs(): [SponsoredJob, SponsoredJob] {
+export function pickTwoSponsoredJobs(): [SponsoredJob, SponsoredJob] | null {
+    if (SPONSORED_JOBS.length < 2) return null;
     const first = Math.floor(Math.random() * SPONSORED_JOBS.length);
     let second = Math.floor(Math.random() * (SPONSORED_JOBS.length - 1));
     if (second >= first) second += 1;

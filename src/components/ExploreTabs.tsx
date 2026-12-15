@@ -35,6 +35,7 @@ export function ExploreTabs({ active, jobCount, companyCount }: ExploreTabsProps
 				return (
 					<Link
 						key={tab.key}
+						// eslint-disable-next-line no-restricted-syntax -- always "/" or "/companies"
 						href={tab.href}
 						aria-current={isActive ? "page" : undefined}
 						// Clicking the current tab would only scroll the reader back to the top.

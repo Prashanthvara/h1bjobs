@@ -34,7 +34,7 @@ function getPageLinks(current: number, total: number): Array<number | null> {
 
 export function JobsList({ jobs, companies }: { jobs: Job[]; companies: CompanySummary[] }) {
     const [currentPage, setCurrentPage] = useState(1);
-    const [sponsored, setSponsored] = useState<ReturnType<typeof pickTwoSponsoredJobs> | null>(null);
+    const [sponsored, setSponsored] = useState<ReturnType<typeof pickTwoSponsoredJobs>>(null);
 
     // Back to page 1 whenever the list changes. Done during render so the old page never shows.
     const [pagedList, setPagedList] = useState(jobs);

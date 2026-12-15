@@ -137,7 +137,8 @@ which employers those are:
 npm run check:orgs
 ```
 
-It needs Node 22.18 or newer, which can import the site's TypeScript directly.
+This and `npm run check:sponsored` need Node 22.18 or newer, which can import the
+site's TypeScript directly.
 It prints the companies that matched no job, and the `job.org` values that
 matched no company. A pair that differs only in spelling is a real join bug; a
 company in neither list is simply outside the fetched window.

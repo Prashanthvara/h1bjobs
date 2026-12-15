@@ -27,22 +27,22 @@ export const fetchCompanySummaries = () => fetchCompanyRows<CompanySummary>(COMP
  * Both callers must get the same rows, or a company card's job count won't match the list it
  * links to. That is why the query is shared and job_id breaks ties between same-day postings.
  */
-async function fetchJobRows<T>(columns: ReadonlyArray<keyof Job>): Rows<T> {
+async function fetchJobRows<K extends keyof Job>(columns: readonly K[]): Rows<Pick<Job, K>> {
 	const { data, error } = await getClient()
 		.from("job")
 		.select(columns.join(", "))
 		.eq("is_visa", true)
 		.order("job_posting_date", { ascending: false })
 		.order("job_id", { ascending: false });
-	return { rows: (data ?? []) as T[], error: error?.message ?? null };
+	return { rows: (data ?? []) as unknown as Pick<Job, K>[], error: error?.message ?? null };
 }
 
-// Every home page visitor downloads these columns.
-export const fetchVisaJobs = () =>
-	fetchJobRows<Job>([
+// Every home page visitor downloads these columns. Leaving out a Job field is a type error.
+export const fetchVisaJobs = (): Rows<Job> =>
+	fetchJobRows([
 		"job_id", "org", "job_title", "location", "job_posting_date", "url", "is_visa", "keywords", "department",
 	]);
-export const fetchVisaJobOrgDates = () => fetchJobRows<OrgDateRow>(["org", "job_posting_date"]);
+export const fetchVisaJobOrgDates = (): Rows<OrgDateRow> => fetchJobRows(["org", "job_posting_date"]);
 
 /** First day of the 30-day window. Must match the "30d" range in filterJobsByDateRange. */
 export function getThirtyDayCutoff(now = new Date()): string {
