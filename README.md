@@ -2,67 +2,71 @@
 
 [h1bcapexemptjobs.com](https://h1bcapexemptjobs.com)
 
-A job board for international professionals looking for H-1B visa sponsorship without the annual lottery. Cap-exempt employers like universities, research hospitals, and nonprofits can sponsor H-1B visas year-round with no cap limits. This site aggregates their open positions in one place.
+A job board for people who need H-1B sponsorship and want to avoid the annual lottery. Universities, research hospitals, and nonprofits can be exempt from the H-1B cap, which lets them sponsor visas year-round. This site collects their open positions in one place.
 
-## What it does
+## Features
 
-- **Job listings** from cap-exempt employers, updated daily. Filter by location, department, keywords, and date posted.
-- **Employer profiles** with H-1B approval history, departments, exemption details, and direct links to career pages.
-- **Visa eligibility signals** on each listing so you can quickly tell which roles are likely to sponsor.
-- **Full-text search** across job titles, organizations, locations, and keywords.
-
-## Feed ordering
-
-The jobs feed is not strictly chronological. Listings are ordered so the top of
-each page spreads across employers and departments rather than showing one
-employer's most recent scrape — a job posted today still outranks an older one,
-but an employer's eleventh listing gives way to another employer's first.
-
-If you use the filters, the site remembers which employers, departments,
-locations, and keywords you picked, and nudges matching jobs higher. That
-preference is stored only in your own browser under `h1b:affinity:v1` in local
-storage, is never sent to the server, and fades on a two-week half-life.
-Searches you type are not recorded. Clearing your browser's site data resets it.
-
-## Who it's for
-
-Researchers, engineers, physicians, academics, and other skilled professionals on (or seeking) H-1B status who want to find employers that can sponsor without entering the lottery.
+- **Jobs** (`/`): the newest openings at cap-exempt employers. Filter by location, employer, skills, department, and date posted, or search by title, employer, skill, location, or department.
+- **Companies** (`/companies`): each employer's H-1B approvals, exemption details, commonly sponsored roles, careers page, and number of open jobs.
+- **Shareable employer links**: `/?org=Stanford+University&range=30d` opens the jobs page already filtered. `range` can be `24h`, `7d`, or `30d`.
 
 ## Tech stack
 
-- Next.js 16 (App Router, React 19, TypeScript)
-- Tailwind CSS 4 with Radix UI primitives
-- Supabase (PostgreSQL) for job and company data
-- Cloudflare Workers via OpenNext for deployment
-- Server-rendered pages with 1-hour ISR
+- Next.js 16 (App Router), React 19, and TypeScript
+- Tailwind CSS 4 and Radix UI
+- Supabase (PostgreSQL)
+- Cloudflare Workers, through OpenNext
 
 ## Local development
 
-```bash
-npm install
-npm run dev
-```
+You need Node 22.18 or newer, and a Supabase project with the `job` and `company` tables.
 
-Create `.env.local`:
+1. Run `npm install`.
+2. Create `.env.local`:
 
-```
-SUPABASE_URL=<your-supabase-url>
-SUPABASE_ANON_KEY=<your-supabase-anon-key>
-NEXT_PUBLIC_SITE_URL=<your-site-url>
-```
+   ```
+   SUPABASE_URL=<your-supabase-url>
+   SUPABASE_ANON_KEY=<your-supabase-anon-key>
+   NEXT_PUBLIC_SITE_URL=<your-site-url>
+   NEXT_PUBLIC_CF_BEACON_TOKEN=<optional, for Cloudflare Web Analytics>
+   ```
 
-`npm run revalidate` additionally needs `REVALIDATE_SECRET`, read from
-`.dev.vars` (the file Wrangler already uses for local secrets — not committed):
+3. Run `npm run dev` and open http://localhost:3000.
+
+`NEXT_PUBLIC_SITE_URL` is built into page metadata and the sitemap, so it must be the production URL when you deploy.
+
+To run `npm run revalidate` or `npm run deploy`, also create `.dev.vars`:
 
 ```
 REVALIDATE_SECRET=<same value as the Cloudflare Worker secret>
-SUPABASE_URL=<your-supabase-url>
-SUPABASE_ANON_KEY=<your-supabase-anon-key>
 ```
 
-Real environment variables take precedence over both files, so a one-off run
-can target a different site or secret without editing them. The scraper does
-not use this script — it has its own `REVALIDATE_SECRET` Worker secret.
+The scripts read both files. If a variable is set in more than one place, your shell wins, then `.dev.vars`, then `.env.local`. Neither file is committed.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the development server |
+| `npm test` | Runs the unit tests |
+| `npm run lint` | Runs ESLint |
+| `npm run preview` | Builds and runs the Cloudflare version locally |
+| `npm run deploy` | Builds, deploys to Cloudflare, then runs `revalidate` |
+| `npm run revalidate` | Refreshes the live pages and checks them against Supabase |
+| `npm run check:orgs` | Lists companies that match no jobs, and employers that match no company |
+| `npm run check:sponsored` | Checks that the sponsored listings are still open |
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/app` | Pages, metadata, and the `/api/revalidate` endpoint |
+| `src/components` | Page components, with shared controls in `ui/` |
+| `src/lib` | Database queries, filtering, ranking, and their tests |
+| `scripts` | The maintenance commands above |
+| `public/logos` | Employer logos, named in the `company.logo_url` column |
+
+Links to other sites must use `ExternalLink`, which blocks unsafe URLs such as `javascript:` and opens a new tab. ESLint enforces this.
 
 ## Deployment
 
@@ -70,87 +74,28 @@ not use this script — it has its own `REVALIDATE_SECRET` Worker secret.
 npm run deploy
 ```
 
-Builds, deploys to Cloudflare Workers via the OpenNext adapter, then runs
-`npm run revalidate` to confirm the live pages match Supabase. If that last
-step fails, **the deploy already succeeded** — re-run `npm run revalidate`
-rather than deploying again.
+If the last step, `revalidate`, fails, **the deploy itself has already succeeded**. Run `npm run revalidate` again instead of redeploying.
 
-## How content reaches the site
+## How the live site updates
 
-`/` and `/companies` are server-rendered and cached in Cloudflare KV for one
-hour (`export const revalidate = 3600` in each route). Writing rows to
-Supabase does **not** update the live site by itself.
+`/` and `/companies` are cached in Cloudflare KV for an hour, so a change in Supabase doesn't appear straight away. Three things refresh them:
 
-Three things refresh the cache, in order of how often they matter:
+1. **The scraper**, which lives in a separate repo (`cloudflare-worker-scraper`). It calls `POST /api/revalidate` after saving jobs, including on its nightly 03:00 UTC run.
+2. **The one-hour cache limit**, as a fallback if the scraper's call fails.
+3. **`npm run revalidate`**, by hand. Use it after editing the `company` table, which the scraper doesn't write to, or when something looks out of date.
 
-1. **The scraper** (`h1b-processor`, in the separate cloudflare-worker-scraper
-   repo) calls `POST /api/revalidate` after any queue batch that saved jobs,
-   then GETs `/` and `/companies`. This is the normal path — jobs scraped by
-   the nightly 03:00 UTC run appear with nobody in the loop.
-2. **The one-hour ISR window** expires. This is the backstop for a missed or
-   failed trigger, not the mechanism.
-3. **`npm run revalidate`**, run by hand. The scraper only writes the `job`
-   table, so new employers — added to `company` by hand — need this. Also the
-   right tool when something looks stale.
+`npm run revalidate` clears the cache, then compares the live company count and newest job date with Supabase. It fails if they still differ. If the cache clears but the pages don't change, check the `NEXT_INC_CACHE_KV` and `NEXT_TAG_CACHE_D1` bindings in `wrangler.jsonc`: a wrong name turns caching off without an error.
 
-```bash
-npm run revalidate
-```
+## How jobs are ordered
 
-It purges the cache, warms both routes, then compares the served HTML against
-Supabase — the company count and the newest `job_posting_date` — and exits
-non-zero if they still disagree. A purge that returns 200 without changing the
-page usually means the `NEXT_INC_CACHE_KV` or `NEXT_TAG_CACHE_D1` binding in
-`wrangler.jsonc` is wrong; the adapter disables caching silently on a bad
-binding name.
+The newest jobs come first, but each extra job from the same employer or department is ranked as if it were slightly older. This stops one employer's latest batch from filling the first page. See `src/lib/jobRanking.ts`.
 
-To check the live site by hand:
+Jobs that match filters a visitor has used before also move up. Those preferences stay in the visitor's browser (local storage key `h1b:affinity:v1`), lose half their weight every two weeks, and never include search text.
 
-```bash
-curl -sI https://h1bcapexemptjobs.com/companies | grep -i x-nextjs-cache
-curl -s https://h1bcapexemptjobs.com/companies | grep -o 'logo_url' | wc -l
-```
+## How open job counts work
 
-The second number is the rendered company count, and should match the `company`
-table. (It counts rows in the RSC payload rather than scraping markup, so
-restyling the page cannot break the check.)
+Each company card shows jobs posted in the last 30 days and the last 7 days.
 
-## Open job counts on /companies
-
-Each company card shows how many jobs the employer has open (30 days) and how
-many arrived this week (7 days), linking to `/?org=<employer>&range=30d`.
-
-The counts are **not** a database aggregate. They are computed over the same
-1000-row window the home page renders — `fetchVisaJobOrgDates` in
-`src/lib/siteData.ts` runs the same query as `fetchVisaJobs`, down to the
-`job_id` tiebreaker that keeps the two queries returning the same rows.
-A `group by` would count rows the destination cannot display, so a card would
-advertise a number its own link contradicts.
-
-`company.name` joins to the free-text `job.org` through `normalizeOrgName`
-(`src/lib/orgName.ts`), which is also what the employer filter matches on. A
-company whose jobs are filed under a spelling that does not normalize to its
-name shows the empty state and nothing fails — run `npm run check:orgs` to see
-which employers those are:
-
-```bash
-npm run check:orgs
-```
-
-This and `npm run check:sponsored` need Node 22.18 or newer, which can import the
-site's TypeScript directly.
-It prints the companies that matched no job, and the `job.org` values that
-matched no company. A pair that differs only in spelling is a real join bug; a
-company in neither list is simply outside the fetched window.
-
-That empty state reads "No recent openings in our feed" rather than "No open
-jobs". The distinction is load-bearing: the 1000-row window currently spans
-roughly 20 days, less than the 30-day window it is filtered by, so an employer
-can be hiring and still be absent from it. The counts mean "in our current
-listings", and the copy has to survive that reading.
-
-Two further known, bounded sources of drift: `/` and `/companies` regenerate on
-independent one-hour ISR windows, so one can be up to an hour staler than the
-other; and the date windows are evaluated in UTC on the server and in the
-visitor's timezone on the client, which can differ by a day around the
-rollover.
+- **Counts cover the newest 1,000 jobs only**, the same ones the jobs page loads, so a card never promises more jobs than its link shows. In December 2026 those 1,000 jobs went back about three weeks. An employer can therefore be hiring and still show "No recent openings in our feed".
+- **Employers are matched by name.** Nothing in the database links `company.name` to `job.org`, so `src/lib/orgName.ts` evens out differences in case, punctuation, and spacing. Other spelling differences leave a company with no jobs and no error. Run `npm run check:orgs` to find them.
+- **Small mismatches are normal.** The two pages refresh separately, up to an hour apart. Dates use UTC on the server and local time in the browser, so a count can differ slightly around midnight.
