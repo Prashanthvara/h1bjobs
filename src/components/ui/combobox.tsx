@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Check, ChevronsUpDown, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { getVisibleOptions } from "@/lib/comboboxOptions"
 import { Button } from "@/components/ui/button"
 import {
     Command,
@@ -54,6 +55,19 @@ export function Combobox({
     className,
 }: ComboboxProps) {
     const [open, setOpen] = React.useState(false)
+    const [search, setSearch] = React.useState("")
+
+    // Reset on open rather than on close, so the list does not visibly
+    // repopulate during the closing animation.
+    const handleOpenChange = (nextOpen: boolean) => {
+        if (nextOpen) setSearch("")
+        setOpen(nextOpen)
+    }
+
+    const { visible: visibleOptions, total: matchCount } = React.useMemo(
+        () => getVisibleOptions(options ?? [], search, value),
+        [options, search, value]
+    )
 
     // Find selected option in either flat or grouped options
     const selectedOption = React.useMemo(() => {
@@ -70,7 +84,7 @@ export function Combobox({
     }, [options, groupedOptions, value])
 
     return (
-        <Popover open={open} onOpenChange={setOpen}>
+        <Popover open={open} onOpenChange={handleOpenChange}>
             <PopoverTrigger asChild>
                 <Button
                     variant="outline"
@@ -104,12 +118,19 @@ export function Combobox({
             </PopoverTrigger>
             <PopoverContent className="w-[--radix-popover-trigger-width] min-w-[200px] p-0" align="start">
                 <Command
+                    // Flat options are searched and capped by getVisibleOptions;
+                    // cmdk can only filter items that are already mounted.
+                    shouldFilter={!options}
                     filter={(itemValue, search) => {
                         const label = itemValue.split('|')[1] || ''
                         return label.toLowerCase().includes(search.toLowerCase()) ? 1 : 0
                     }}
                 >
-                    <CommandInput placeholder={searchPlaceholder} />
+                    <CommandInput
+                        placeholder={searchPlaceholder}
+                        value={search}
+                        onValueChange={setSearch}
+                    />
                     <CommandList>
                         <CommandEmpty>{emptyText}</CommandEmpty>
                         {groupedOptions ? (
@@ -163,7 +184,7 @@ export function Combobox({
                             })
                         ) : (
                             <CommandGroup>
-                                {options?.map((option) => (
+                                {visibleOptions.map((option) => (
                                     <CommandItem
                                         key={option.value}
                                         value={`${option.value}|${option.label}`}
@@ -185,6 +206,11 @@ export function Combobox({
                             </CommandGroup>
                         )}
                     </CommandList>
+                    {matchCount > visibleOptions.length && (
+                        <p className="border-t px-3 py-2 text-xs text-gray-500">
+                            Showing {visibleOptions.length} of {matchCount.toLocaleString()}. Type to narrow.
+                        </p>
+                    )}
                 </Command>
             </PopoverContent>
         </Popover>
