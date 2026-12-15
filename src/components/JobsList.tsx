@@ -7,7 +7,6 @@ import {
     Pagination,
     PaginationContent,
     PaginationEllipsis,
-    PaginationItem,
     PaginationLink,
     PaginationNext,
     PaginationPrevious,
@@ -35,7 +34,7 @@ function getPageLinks(current: number, total: number): Array<number | null> {
 
 export function JobsList({ jobs, companies }: { jobs: Job[]; companies: CompanySummary[] }) {
     const [currentPage, setCurrentPage] = useState(1);
-    const [sponsored, setSponsored] = useState<ReturnType<typeof pickTwoSponsoredJobs>>(null);
+    const [sponsored, setSponsored] = useState<ReturnType<typeof pickTwoSponsoredJobs> | null>(null);
 
     // Back to page 1 whenever the list changes. Done during render so the old page never shows.
     const [pagedList, setPagedList] = useState(jobs);
@@ -96,11 +95,11 @@ export function JobsList({ jobs, companies }: { jobs: Job[]; companies: CompanyS
             {totalPages > 1 && (
                 <Pagination>
                     <PaginationContent>
-                        <PaginationItem>
+                        <li>
                             <PaginationPrevious {...step(page - 1)} />
-                        </PaginationItem>
+                        </li>
                         {getPageLinks(page, totalPages).map((link, index) => (
-                            <PaginationItem key={`${link}-${index}`}>
+                            <li key={`${link}-${index}`}>
                                 {link === null ? (
                                     <PaginationEllipsis />
                                 ) : (
@@ -108,11 +107,11 @@ export function JobsList({ jobs, companies }: { jobs: Job[]; companies: CompanyS
                                         {link}
                                     </PaginationLink>
                                 )}
-                            </PaginationItem>
+                            </li>
                         ))}
-                        <PaginationItem>
+                        <li>
                             <PaginationNext {...step(page + 1)} />
-                        </PaginationItem>
+                        </li>
                     </PaginationContent>
                 </Pagination>
             )}

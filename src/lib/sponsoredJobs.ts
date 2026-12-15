@@ -1,13 +1,3 @@
-export interface SponsoredJob {
-    id: string;
-    org: string;
-    title: string;
-    pay: string;
-    tags: string[];
-    url: string;
-    logoUrl: string;
-}
-
 // NOTE: constructed referral URLs matching the redirect pattern of the
 // activated short link t.mercor.com/Ie5Nv. When per-listing short links are
 // activated in the Mercor dashboard (work.mercor.com -> Referrals), swap the
@@ -30,69 +20,29 @@ function mercorUrl(listingId: string): string {
 //
 // None of these carry a location restriction. Per Mercor's referral policy,
 // unrestricted listings default to US / Canada / UK / EU applicants.
-export const SPONSORED_JOBS: SponsoredJob[] = [
-    {
-        // evergreen
-        id: "list_AAABnJzK0z1CNefOyERAAb9m",
-        org: "Mercor",
-        title: "Physician Talent Network",
-        pay: "$110–$250 / hr",
-        tags: ["Contract", "AI Evaluation", "Medicine", "US · CA · UK · EU"],
-        url: mercorUrl("list_AAABnJzK0z1CNefOyERAAb9m"),
-        logoUrl: "/logos/mercor.png",
-    },
-    {
-        // evergreen
-        id: "list_AAABnJzIt-SOsdwOeF5Ebarf",
-        org: "Mercor",
-        title: "Machine Learning Engineer",
-        pay: "$70–$250 / hr",
-        tags: ["Contract", "AI Evaluation", "Machine Learning", "US · CA · UK · EU"],
-        url: mercorUrl("list_AAABnJzIt-SOsdwOeF5Ebarf"),
-        logoUrl: "/logos/mercor.png",
-    },
-    {
-        id: "list_AAABn02PonKDTUdSiy5GwoHg",
-        org: "Mercor",
-        title: "Data Science Expert",
-        pay: "$120–$170 / hr",
-        tags: ["Contract", "AI Evaluation", "Data Science", "US · CA · UK · EU"],
-        url: mercorUrl("list_AAABn02PonKDTUdSiy5GwoHg"),
-        logoUrl: "/logos/mercor.png",
-    },
-    {
-        id: "list_AAABnkZ4wiDh3d6MuLhH-LCo",
-        org: "Mercor",
-        title: "Research Physics Expert",
-        pay: "$80–$135 / hr",
-        tags: ["Contract", "AI Evaluation", "Physics", "US · CA · UK · EU"],
-        url: mercorUrl("list_AAABnkZ4wiDh3d6MuLhH-LCo"),
-        logoUrl: "/logos/mercor.png",
-    },
-    {
-        id: "list_AAABnonIKKQ9b5g5FzJHvZMH",
-        org: "Mercor",
-        title: "CUDA Engineering Expert",
-        pay: "$80–$100 / hr",
-        tags: ["Contract", "AI Evaluation", "GPU Engineering", "US · CA · UK · EU"],
-        url: mercorUrl("list_AAABnonIKKQ9b5g5FzJHvZMH"),
-        logoUrl: "/logos/mercor.png",
-    },
-    {
-        // evergreen
-        id: "list_AAABnJ0CrCN6LLqupi9Bf6jc",
-        org: "Mercor",
-        title: "Biologist Talent Network",
-        pay: "$60–$80 / hr",
-        tags: ["Contract", "AI Evaluation", "Biology", "US · CA · UK · EU"],
-        url: mercorUrl("list_AAABnJ0CrCN6LLqupi9Bf6jc"),
-        logoUrl: "/logos/mercor.png",
-    },
+const LISTINGS = [
+    { id: "list_AAABnJzK0z1CNefOyERAAb9m", title: "Physician Talent Network", pay: "$110–$250 / hr", field: "Medicine" }, // evergreen
+    { id: "list_AAABnJzIt-SOsdwOeF5Ebarf", title: "Machine Learning Engineer", pay: "$70–$250 / hr", field: "Machine Learning" }, // evergreen
+    { id: "list_AAABn02PonKDTUdSiy5GwoHg", title: "Data Science Expert", pay: "$120–$170 / hr", field: "Data Science" },
+    { id: "list_AAABnkZ4wiDh3d6MuLhH-LCo", title: "Research Physics Expert", pay: "$80–$135 / hr", field: "Physics" },
+    { id: "list_AAABnonIKKQ9b5g5FzJHvZMH", title: "CUDA Engineering Expert", pay: "$80–$100 / hr", field: "GPU Engineering" },
+    { id: "list_AAABnJ0CrCN6LLqupi9Bf6jc", title: "Biologist Talent Network", pay: "$60–$80 / hr", field: "Biology" }, // evergreen
 ];
 
+export const SPONSORED_JOBS = LISTINGS.map(({ id, title, pay, field }) => ({
+    id,
+    org: "Mercor",
+    title,
+    pay,
+    tags: ["Contract", "AI Evaluation", field, "US · CA · UK · EU"],
+    url: mercorUrl(id),
+    logoUrl: "/logos/mercor.png",
+}));
+
+export type SponsoredJob = (typeof SPONSORED_JOBS)[number];
+
 // Client-side only (Math.random would cause an SSR hydration mismatch).
-export function pickTwoSponsoredJobs(): [SponsoredJob, SponsoredJob] | null {
-    if (SPONSORED_JOBS.length < 2) return null;
+export function pickTwoSponsoredJobs(): [SponsoredJob, SponsoredJob] {
     const first = Math.floor(Math.random() * SPONSORED_JOBS.length);
     let second = Math.floor(Math.random() * (SPONSORED_JOBS.length - 1));
     if (second >= first) second += 1;

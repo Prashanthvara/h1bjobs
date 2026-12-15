@@ -7,6 +7,12 @@ import { OG_IMAGE, OG_SITE_NAME } from "@/lib/sharedMetadata";
 
 const normalizedSiteUrl = getSiteUrl();
 
+const TITLE = "H1B Cap Exempt Jobs — Your Alternative Path to H1B Sponsorship";
+const DESCRIPTION =
+	"Discover visa-sponsored roles at cap-exempt universities, research institutes, and non-profits. Get your H1B sponsored while making a real-world impact.";
+
+const THEMES = ["light", "dark"].map((theme) => ({ theme, media: `(prefers-color-scheme: ${theme})` }));
+
 // Outfit is a variable font: one file covers all weights.
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -15,23 +21,22 @@ const outfit = Outfit({
 
 export const metadata: Metadata = {
 	metadataBase: new URL(normalizedSiteUrl),
-	title: "H1B Cap Exempt Jobs — Your Alternative Path to H1B Sponsorship",
-	description: "Discover visa-sponsored roles at cap-exempt universities, research institutes, and non-profits. Get your H1B sponsored while making a real-world impact.",
+	title: TITLE,
+	description: DESCRIPTION,
 	icons: {
-		icon: [
-			{ url: "/favicons/favicon-light-16.png", sizes: "16x16", type: "image/png", media: "(prefers-color-scheme: light)" },
-			{ url: "/favicons/favicon-light-32.png", sizes: "32x32", type: "image/png", media: "(prefers-color-scheme: light)" },
-			{ url: "/favicons/favicon-dark-16.png", sizes: "16x16", type: "image/png", media: "(prefers-color-scheme: dark)" },
-			{ url: "/favicons/favicon-dark-32.png", sizes: "32x32", type: "image/png", media: "(prefers-color-scheme: dark)" },
-		],
-		apple: [
-			{ url: "/favicons/favicon-light-192.png", sizes: "192x192", media: "(prefers-color-scheme: light)" },
-			{ url: "/favicons/favicon-dark-192.png", sizes: "192x192", media: "(prefers-color-scheme: dark)" },
-		],
+		icon: THEMES.flatMap(({ theme, media }) =>
+			["16x16", "32x32"].map((sizes) => ({
+				url: `/favicons/favicon-${theme}-${sizes.split("x")[0]}.png`,
+				sizes,
+				type: "image/png",
+				media,
+			}))
+		),
+		apple: THEMES.map(({ theme, media }) => ({ url: `/favicons/favicon-${theme}-192.png`, sizes: "192x192", media })),
 	},
 	openGraph: {
-		title: "H1B Cap Exempt Jobs — Your Alternative Path to H1B Sponsorship",
-		description: "Discover visa-sponsored roles at cap-exempt universities, research institutes, and non-profits. Get your H1B sponsored while making a real-world impact.",
+		title: TITLE,
+		description: DESCRIPTION,
 		url: normalizedSiteUrl,
 		siteName: OG_SITE_NAME,
 		images: [OG_IMAGE],
@@ -39,9 +44,9 @@ export const metadata: Metadata = {
 	},
 	twitter: {
 		card: "summary_large_image",
-		title: "H1B Cap Exempt Jobs — Your Alternative Path to H1B Sponsorship",
-		description: "Discover visa-sponsored roles at cap-exempt universities, research institutes, and non-profits. Get your H1B sponsored while making a real-world impact.",
-		images: ["/og-image.png"],
+		title: TITLE,
+		description: DESCRIPTION,
+		images: [OG_IMAGE.url],
 	},
 };
 

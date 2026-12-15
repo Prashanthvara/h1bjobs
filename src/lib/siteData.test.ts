@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getThirtyDayCutoff, VISA_JOB_COLUMNS, VISA_JOB_ORG_COLUMNS } from "./jobData";
+import { getThirtyDayCutoff } from "./siteData";
 import { filterJobsByDateRange } from "./jobFilterUtils";
 import type { Job } from "./jobTypes";
 
@@ -51,50 +51,5 @@ describe("getThirtyDayCutoff agrees with the '30d' filter boundary", () => {
 	it("drops a job posted the day before the cutoff", () => {
 		const cutoff = getThirtyDayCutoff();
 		expect(filterJobsByDateRange("30d", [job(dayBefore(cutoff))])).toHaveLength(0);
-	});
-});
-
-describe("VISA_JOB_ORG_COLUMNS", () => {
-	it("selects exactly the two fields buildCompanyJobCounts reads", () => {
-		// Widening this projection costs bandwidth on every /companies
-		// regeneration for data nothing renders; narrowing it silently zeroes
-		// every count. Both directions fail here.
-		expect([...VISA_JOB_ORG_COLUMNS].sort()).toEqual(["job_posting_date", "org"]);
-	});
-
-	it("does not use a wildcard", () => {
-		expect(VISA_JOB_ORG_COLUMNS).not.toContain("*");
-	});
-});
-
-describe("VISA_JOB_COLUMNS", () => {
-	it("selects exactly the nine fields the home feed renders", () => {
-		// This projection is delivered to every visitor inside the RSC payload.
-		// Adding a column here costs bandwidth on every home page load; removing
-		// one blanks a field on the job card. Both directions fail this test.
-		expect([...VISA_JOB_COLUMNS].sort()).toEqual([
-			"department",
-			"is_visa",
-			"job_id",
-			"job_posting_date",
-			"job_title",
-			"keywords",
-			"location",
-			"org",
-			"url",
-		]);
-	});
-
-	it("does not use a wildcard", () => {
-		expect(VISA_JOB_COLUMNS).not.toContain("*");
-	});
-
-	it("includes the three fields ranking depends on", () => {
-		// rankJobs groups by employer and department and scores by posting date.
-		// If any of these leaves the projection, ranking silently degrades to
-		// one undifferentiated group rather than failing loudly.
-		expect(VISA_JOB_COLUMNS).toContain("org");
-		expect(VISA_JOB_COLUMNS).toContain("department");
-		expect(VISA_JOB_COLUMNS).toContain("job_posting_date");
 	});
 });

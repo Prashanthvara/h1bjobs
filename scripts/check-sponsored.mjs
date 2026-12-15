@@ -1,70 +1,45 @@
 #!/usr/bin/env node
-// Checks every entry in SPONSORED_JOBS against Mercor's live listing data.
-//
-// Mercor listing pages are server-rendered and embed the authoritative record
-// in a __NEXT_DATA__ script tag. The field that matters is `disableApplications`:
-// a closed listing keeps `status: "active"` but flips that flag to true, so
-// status alone is not a usable liveness signal.
-//
+// Checks that every sponsored listing is still open on Mercor. Exits 1 if any is not.
 // Usage: npm run check:sponsored
-// Exits non-zero if any listing is dead, so it can gate a deploy.
 
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { SPONSORED_JOBS } from "../src/lib/sponsoredJobs.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const source = readFileSync(join(root, "src/lib/sponsoredJobs.ts"), "utf8");
-
-// Pull id + title straight from the config so the two can never drift apart.
-const entries = [...source.matchAll(/id:\s*"([^"]+)",\s*\n\s*org:\s*"[^"]*",\s*\n\s*title:\s*"([^"]+)"/g)].map(
-    ([, id, title]) => ({ id, title })
-);
-
-if (entries.length === 0) {
-    console.error("Could not parse any entries from src/lib/sponsoredJobs.ts — did its shape change?");
-    process.exit(1);
-}
-
-async function check({ id, title }) {
-    const url = `https://work.mercor.com/jobs/${id}`;
+/** Returns why the listing is dead, or its live title and rate. */
+async function check(id) {
     let html;
     try {
-        const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(30_000) });
-        if (!res.ok) return { id, title, ok: false, reason: `HTTP ${res.status}` };
+        const res = await fetch(`https://work.mercor.com/jobs/${id}`, { signal: AbortSignal.timeout(30_000) });
+        if (!res.ok) return { reason: `HTTP ${res.status}` };
         html = await res.text();
     } catch (err) {
-        return { id, title, ok: false, reason: `fetch failed: ${err.message}` };
+        return { reason: `fetch failed: ${err.message}` };
     }
 
-    const match = html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s);
-    if (!match) return { id, title, ok: false, reason: "no __NEXT_DATA__ (page shape changed?)" };
+    const data = html.match(/<script id="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s)?.[1];
+    if (!data) return { reason: "no __NEXT_DATA__ (page shape changed?)" };
 
     let role;
     try {
-        role = JSON.parse(match[1])?.props?.pageProps?.role;
+        role = JSON.parse(data)?.props?.pageProps?.role;
     } catch {
-        return { id, title, ok: false, reason: "__NEXT_DATA__ was not valid JSON" };
+        return { reason: "__NEXT_DATA__ was not valid JSON" };
     }
-    if (!role) return { id, title, ok: false, reason: "listing not found in payload" };
-
-    if (role.deletedAt) return { id, title, ok: false, reason: "deleted" };
-    if (role.status !== "active") return { id, title, ok: false, reason: `status=${role.status}` };
-    if (role.disableApplications) return { id, title, ok: false, reason: "applications closed" };
+    if (!role) return { reason: "listing not found in payload" };
+    if (role.deletedAt) return { reason: "deleted" };
+    if (role.status !== "active") return { reason: `status=${role.status}` };
+    // Closed listings keep status "active"; this flag is the real signal.
+    if (role.disableApplications) return { reason: "applications closed" };
 
     const rate = role.rateMin != null ? `$${role.rateMin}-$${role.rateMax}/hr` : "rate n/a";
-    // Surface the live title/rate so a silent drift from the config is visible.
-    return { id, title, ok: true, live: `${role.title} — ${rate}` };
+    return { live: `${role.title} — ${rate}` };
 }
 
-const results = await Promise.all(entries.map(check));
-const dead = results.filter((r) => !r.ok);
+const results = await Promise.all(SPONSORED_JOBS.map(async ({ id, title }) => ({ id, title, ...(await check(id)) })));
+const dead = results.filter((result) => result.reason);
 
-for (const r of results) {
-    if (r.ok) console.log(`  live  ${r.title}\n          ${r.live}`);
-    else console.log(`  DEAD  ${r.title}\n          ${r.reason}  (${r.id})`);
+for (const { id, title, live, reason } of results) {
+    console.log(reason ? `  DEAD  ${title}\n          ${reason}  (${id})` : `  live  ${title}\n          ${live}`);
 }
-
 console.log(`\n${results.length - dead.length}/${results.length} sponsored listings live.`);
 
 if (dead.length > 0) {

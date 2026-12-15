@@ -1,5 +1,6 @@
 import type { Company } from "@/lib/companyTypes";
 import type { OrgDateRow } from "@/lib/jobTypes";
+import { countValues } from "@/lib/facets";
 import { filterJobsByDateRange } from "@/lib/jobFilterUtils";
 import { normalizeOrgName, pickOrgRepresentatives } from "@/lib/orgName";
 
@@ -62,11 +63,5 @@ export function buildCompanyJobCounts(
 }
 
 function countByOrg(rows: OrgDateRow[]): Map<string, number> {
-	const counts = new Map<string, number>();
-	for (const { org } of rows) {
-		const key = normalizeOrgName(org);
-		if (!key) continue;
-		counts.set(key, (counts.get(key) ?? 0) + 1);
-	}
-	return counts;
+	return countValues(rows.map((row) => normalizeOrgName(row.org)).filter(Boolean));
 }
