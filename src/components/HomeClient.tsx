@@ -30,6 +30,8 @@ import type { JobUrlFilterValues } from "@/lib/jobUrlFilters";
 import { cn } from "@/lib/utils";
 
 interface HomeClientProps {
+	/** From getToday() on the server. Working it out here could disagree with the cached page. */
+	today: string;
 	/** Already ranked by the server. */
 	initialJobs: Job[];
 	/** null when the count query failed, never an implicit 0. */
@@ -44,7 +46,7 @@ const NO_FILTERS: JobFilterState = { locations: [], search: "" };
 
 const FACETS = { org: "orgs", keyword: "keywords", department: "departments" } as const;
 
-export function HomeClient({ initialJobs, visaJobCount, companies, companyCount, browse }: HomeClientProps) {
+export function HomeClient({ today, initialJobs, visaJobCount, companies, companyCount, browse }: HomeClientProps) {
 	const [filters, setFilters] = useState(NO_FILTERS);
 	const affinity = useAffinityProfile();
 
@@ -65,21 +67,21 @@ export function HomeClient({ initialJobs, visaJobCount, companies, companyCount,
 	const searchedJobs = useMemo(() => searchJobs(initialJobs, filters.search), [initialJobs, filters.search]);
 
 	const rankedJobs = useMemo(() => {
-		const matches = filterJobs(searchedJobs, filters);
+		const matches = filterJobs(searchedJobs, filters, undefined, today);
 		// The server already ranked the unfiltered feed, so most visits skip this.
 		if (!affinity && !hasActiveJobFilters(filters)) return matches;
 		return rankJobs(matches, { ...resolveRankingOptions(filters), affinity });
-	}, [affinity, searchedJobs, filters]);
+	}, [affinity, searchedJobs, filters, today]);
 
 	const options = useMemo(
 		() => ({
-			locations: getJobLocationOptions(filterJobs(searchedJobs, filters, "locations")),
-			org: getOrgOptions(filterJobs(searchedJobs, filters, "org")),
-			keyword: getKeywordOptions(filterJobs(searchedJobs, filters, "keyword")),
-			department: getDepartmentOptions(filterJobs(searchedJobs, filters, "department")),
-			dateRange: getDateRangeOptions(filterJobs(searchedJobs, filters, "dateRange")),
+			locations: getJobLocationOptions(filterJobs(searchedJobs, filters, "locations", today)),
+			org: getOrgOptions(filterJobs(searchedJobs, filters, "org", today)),
+			keyword: getKeywordOptions(filterJobs(searchedJobs, filters, "keyword", today)),
+			department: getDepartmentOptions(filterJobs(searchedJobs, filters, "department", today)),
+			dateRange: getDateRangeOptions(filterJobs(searchedJobs, filters, "dateRange"), today),
 		}),
-		[searchedJobs, filters]
+		[searchedJobs, filters, today]
 	);
 
 	// Only explicit choices are remembered: never search text, cleared filters, or ?org= links.
@@ -153,13 +155,13 @@ export function HomeClient({ initialJobs, visaJobCount, companies, companyCount,
 							</SelectContent>
 						</Select>
 					)}
-					summary={<Freshness jobs={searchedJobs} />}
+					summary={<Freshness jobs={searchedJobs} today={today} />}
 					onClear={hasActiveJobFilters(filters) ? () => setFilters(NO_FILTERS) : undefined}
 				/>
 
 				<div id="jobs" className="w-full max-w-7xl mx-auto px-7 md:px-[150px] pb-20 scroll-mt-4">
 					<div className="border-b border-gray-200 mb-4"></div>
-					<JobsList jobs={rankedJobs} companies={companies} />
+					<JobsList jobs={rankedJobs} companies={companies} today={today} />
 				</div>
 				{browse}
 			</main>
@@ -168,8 +170,8 @@ export function HomeClient({ initialJobs, visaJobCount, companies, companyCount,
 	);
 }
 
-function Freshness({ jobs }: { jobs: Job[] }) {
-	const added = filterJobsByDateRange("24h", jobs).length;
+function Freshness({ jobs, today }: { jobs: Job[]; today: string }) {
+	const added = filterJobsByDateRange("24h", jobs, today).length;
 	const latest = Math.max(...jobs.map((job) => parseJobDate(job.job_posting_date)?.getTime() ?? 0));
 
 	return (

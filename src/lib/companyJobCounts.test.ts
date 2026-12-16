@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildCompanyJobCounts } from "./companyJobCounts";
+import { daysBefore, getToday } from "./today";
 
-function daysAgo(days: number): string {
-	const date = new Date();
-	date.setDate(date.getDate() - days);
-	return date.toLocaleDateString("en-CA");
-}
+const daysAgo = (days: number) => daysBefore(getToday(), days);
 
 const count = (...rows: Array<[string | null, string | null]>) =>
 	buildCompanyJobCounts(
