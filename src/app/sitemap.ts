@@ -1,4 +1,6 @@
 import type { MetadataRoute } from "next";
+import { getLandingPages, isListed } from "@/lib/landingPages";
+import { fetchRecentLandingJobs } from "@/lib/siteData";
 import { getSiteUrl } from "@/lib/siteUrl";
 
 const normalizedSiteUrl = getSiteUrl();
@@ -10,7 +12,18 @@ const aboutLastModified = new Date(2026, 2, 13); // 2026-03-13
 
 export const revalidate = 86400;
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+	const { rows, error } = await fetchRecentLandingJobs();
+	// Throwing keeps the last good sitemap, rather than telling search engines the landing pages are gone.
+	if (error) throw new Error(`Refusing to cache a sitemap without landing pages: ${error}`);
+
+	const landingPages = getLandingPages(rows).filter(isListed).map(({ path }) => ({
+		url: `${normalizedSiteUrl}/jobs/${path}`,
+		lastModified: new Date(),
+		changeFrequency: "daily" as const,
+		priority: 0.7,
+	}));
+
 	return [
 		{
 			url: normalizedSiteUrl,
@@ -30,5 +43,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
 			changeFrequency: "monthly",
 			priority: 0.5,
 		},
+		...landingPages,
 	];
 }

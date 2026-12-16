@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { COMPANY_COLUMNS, COMPANY_SUMMARY_COLUMNS, type Company, type CompanySummary } from "@/lib/companyTypes";
 import type { Job, OrgDateRow } from "@/lib/jobTypes";
+import type { LandingJob } from "@/lib/landingPages";
 
 type Rows<T> = Promise<{ rows: T[]; error: string | null }>;
 
@@ -38,11 +39,48 @@ async function fetchJobRows<K extends keyof Job>(columns: readonly K[]): Rows<Pi
 }
 
 // Every home page visitor downloads these columns. Leaving out a Job field is a type error.
-export const fetchVisaJobs = (): Rows<Job> =>
-	fetchJobRows([
-		"job_id", "org", "job_title", "location", "job_posting_date", "url", "is_visa", "keywords", "department",
-	]);
+const JOB_COLUMNS = [
+	"job_id", "org", "job_title", "location", "job_posting_date", "url", "is_visa", "keywords", "department",
+] as const;
+
+export const fetchVisaJobs = (): Rows<Job> => fetchJobRows(JOB_COLUMNS);
 export const fetchVisaJobOrgDates = (): Rows<OrgDateRow> => fetchJobRows(["org", "job_posting_date"]);
+
+const MAX_ROWS = 1000;
+
+/** Supabase returns at most 1000 rows per request without saying it stopped, so this asks until a batch comes up short. */
+export async function readAllRows<T>(
+	read: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+): Rows<T> {
+	const rows: T[] = [];
+	for (let from = 0; ; from += MAX_ROWS) {
+		const { data, error } = await read(from, from + MAX_ROWS - 1);
+		if (error) return { rows: [], error: error.message };
+		const batch = (data ?? []) as T[];
+		rows.push(...batch);
+		if (batch.length < MAX_ROWS) return { rows, error: null };
+	}
+}
+
+/** Every visa job from the last 30 days, unlike fetchVisaJobs, which stops at the newest 1000. */
+function fetchRecentRows<K extends keyof Job>(columns: readonly K[]): Rows<Pick<Job, K>> {
+	const client = getClient();
+	const cutoff = getThirtyDayCutoff();
+	return readAllRows((from, to) =>
+		client
+			.from("job")
+			.select(columns.join(", "))
+			.eq("is_visa", true)
+			.gte("job_posting_date", cutoff)
+			.order("job_posting_date", { ascending: false })
+			.order("job_id", { ascending: false })
+			.range(from, to)
+	);
+}
+
+export const fetchRecentVisaJobs = (): Rows<Job> => fetchRecentRows(JOB_COLUMNS);
+/** Just enough to work out which landing pages exist. */
+export const fetchRecentLandingJobs = (): Rows<LandingJob> => fetchRecentRows(["org", "department", "location"]);
 
 /** First day of the 30-day window. Must match the "30d" range in filterJobsByDateRange. */
 export function getThirtyDayCutoff(now = new Date()): string {

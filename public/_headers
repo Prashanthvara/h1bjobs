@@ -1,0 +1,4 @@
+# Browsers may show a saved page for up to 30 days, so they must also keep the files it uses: each deploy
+# deletes the old ones, which would leave returning visitors with an unstyled page. File names change with content.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
