@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
@@ -36,13 +36,15 @@ interface HomeClientProps {
 	visaJobCount: number | null;
 	companies: CompanySummary[];
 	companyCount: number | null;
+	/** Links to the landing pages, shown below the jobs. */
+	browse?: ReactNode;
 }
 
 const NO_FILTERS: JobFilterState = { locations: [], search: "" };
 
 const FACETS = { org: "orgs", keyword: "keywords", department: "departments" } as const;
 
-export function HomeClient({ initialJobs, visaJobCount, companies, companyCount }: HomeClientProps) {
+export function HomeClient({ initialJobs, visaJobCount, companies, companyCount, browse }: HomeClientProps) {
 	const [filters, setFilters] = useState(NO_FILTERS);
 	const affinity = useAffinityProfile();
 
@@ -159,6 +161,7 @@ export function HomeClient({ initialJobs, visaJobCount, companies, companyCount 
 					<div className="border-b border-gray-200 mb-4"></div>
 					<JobsList jobs={rankedJobs} companies={companies} />
 				</div>
+				{browse}
 			</main>
 			<Footer />
 		</div>

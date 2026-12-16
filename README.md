@@ -8,6 +8,7 @@ A job board for people who need H-1B sponsorship and want to avoid the annual lo
 
 - **Jobs** (`/`): the newest openings at cap-exempt employers. Filter by location, employer, skills, department, and date posted, or search by title, employer, skill, location, or department.
 - **Companies** (`/companies`): each employer's H-1B approvals, exemption details, commonly sponsored roles, careers page, and number of open jobs.
+- **Landing pages** (`/jobs/research`, `/jobs/in/ohio`, `/jobs/at/yale-university`): one page per field, state, and employer, with every matching job from the last 30 days.
 - **Shareable employer links**: `/?org=Stanford+University&range=30d` opens the jobs page already filtered. `range` can be `24h`, `7d`, or `30d`.
 
 ## Tech stack
@@ -78,13 +79,28 @@ If the last step, `revalidate`, fails, **the deploy itself has already succeeded
 
 ## How the live site updates
 
-`/` and `/companies` are cached in Cloudflare KV for an hour, so a change in Supabase doesn't appear straight away. Three things refresh them:
+`/` and `/companies` are cached in Cloudflare KV for an hour, and the landing pages and sitemap for a day, so a change in Supabase doesn't appear straight away. Three things refresh them:
 
 1. **The scraper**, which lives in a separate repo (`cloudflare-worker-scraper`). It calls `POST /api/revalidate` after saving jobs, including on its nightly 03:00 UTC run.
-2. **The one-hour cache limit**, as a fallback if the scraper's call fails.
+2. **The cache time limit**, as a fallback if the scraper's call fails.
 3. **`npm run revalidate`**, by hand. Use it after editing the `company` table, which the scraper doesn't write to, or when something looks out of date.
 
 `npm run revalidate` clears the cache, then compares the live company count and newest job date with Supabase. It fails if they still differ. If the cache clears but the pages don't change, check the `NEXT_INC_CACHE_KV` and `NEXT_TAG_CACHE_D1` bindings in `wrangler.jsonc`: a wrong name turns caching off without an error.
+
+## How landing pages work
+
+Pages come from the job data, so there is no list to maintain. `src/lib/landingPages.ts` holds the rules:
+
+- **25 or more jobs** in the last 30 days: linked from the home page and in the sitemap.
+- **10 to 24 jobs**: works if visited, but isn't linked from those lists.
+- **Fewer than 10 jobs**: also works, but asks search engines not to index it.
+- **No jobs**: returns a 404.
+
+Facilities and "Other" get no field page. Unlike the home page, these pages read every job from the last 30 days, not only the newest 1,000. Sponsored listings don't appear on them.
+
+## Counting Apply clicks
+
+Each Apply click on a job sends an empty request to `/api/apply-click/<page>`, such as `/api/apply-click/jobs/research` or `/api/apply-click/home`. To see the totals, look up those paths in Cloudflare's traffic analytics for the domain, which keeps about 30 days. The numbers are estimates because Cloudflare samples requests. Sponsored listings and the companies page aren't counted.
 
 ## How jobs are ordered
 

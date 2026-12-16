@@ -12,22 +12,14 @@ import {
     PaginationPrevious,
 } from "@/components/ui/pagination";
 import type { CompanySummary } from "@/lib/companyTypes";
+import { findLogo } from "@/lib/findLogo";
 import type { Job } from "@/lib/jobTypes";
 import { pickTwoSponsoredJobs } from "@/lib/sponsoredJobs";
 
-const PAGE_SIZE = 25;
-
-/** Exact name first, then the first company whose name contains, or is contained in, the job's. */
-function findLogo(companies: CompanySummary[], org: string | null): string | null {
-    if (!org) return null;
-    const key = org.toLowerCase();
-    const named = companies.filter((company) => company.logo_url).map((c) => ({ name: c.name.toLowerCase(), logo: c.logo_url }));
-    const match = named.find(({ name }) => name === key) ?? named.find(({ name }) => key.includes(name) || name.includes(key));
-    return match?.logo ?? null;
-}
+export const PAGE_SIZE = 25;
 
 /** First, last, and the current page with its neighbors; null marks a gap. */
-function getPageLinks(current: number, total: number): Array<number | null> {
+export function getPageLinks(current: number, total: number): Array<number | null> {
     const pages = [...new Set([1, current - 1, current, current + 1, total])].filter((page) => page >= 1 && page <= total);
     return pages.flatMap((page, index) => (index > 0 && page - pages[index - 1] > 1 ? [null, page] : [page]));
 }

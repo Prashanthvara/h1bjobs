@@ -9,6 +9,7 @@ import { splitList } from "@/lib/facets";
 import { formatJobDate, normalizeJobLocations, parseJobDate } from "@/lib/jobFilterUtils";
 import type { Job } from "@/lib/jobTypes";
 import type { SponsoredJob } from "@/lib/sponsoredJobs";
+import { trackApply } from "@/lib/trackApply";
 import { cn } from "@/lib/utils";
 
 const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
@@ -137,6 +138,7 @@ export function JobCard({ job, logoUrl }: { job: Job; logoUrl: string | null }) 
             apply={
                 <ExternalLink
                     href={job.url ?? ""}
+                    onClick={() => trackApply("home")}
                     fallback={<Button size="sm" className={cn(APPLY, "bg-black")} disabled>Apply</Button>}
                 >
                     <Button size="sm" className={cn(APPLY, "bg-black hover:bg-gray-800")}>Apply</Button>
