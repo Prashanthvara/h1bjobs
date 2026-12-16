@@ -24,7 +24,7 @@ export function getPageLinks(current: number, total: number): Array<number | nul
     return pages.flatMap((page, index) => (index > 0 && page - pages[index - 1] > 1 ? [null, page] : [page]));
 }
 
-export function JobsList({ jobs, companies }: { jobs: Job[]; companies: CompanySummary[] }) {
+export function JobsList({ jobs, companies, today }: { jobs: Job[]; companies: CompanySummary[]; today: string }) {
     const [currentPage, setCurrentPage] = useState(1);
     const [sponsored, setSponsored] = useState<ReturnType<typeof pickTwoSponsoredJobs>>(null);
 
@@ -47,8 +47,8 @@ export function JobsList({ jobs, companies }: { jobs: Job[]; companies: CompanyS
         () =>
             jobs
                 .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-                .map((job) => <JobCard key={job.job_id} job={job} logoUrl={findLogo(companies, job.org)} />),
-        [jobs, page, companies]
+                .map((job) => <JobCard key={job.job_id} job={job} logoUrl={findLogo(companies, job.org)} today={today} />),
+        [jobs, page, companies, today]
     );
 
     if (jobs.length === 0) {

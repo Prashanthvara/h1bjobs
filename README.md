@@ -114,4 +114,5 @@ Each company card shows jobs posted in the last 30 days and the last 7 days.
 
 - **Counts cover the newest 1,000 jobs only**, the same ones the jobs page loads, so a card never promises more jobs than its link shows. In December 2026 those 1,000 jobs went back about three weeks. An employer can therefore be hiring and still show "No recent openings in our feed".
 - **Employers are matched by name.** Nothing in the database links `company.name` to `job.org`, so `src/lib/orgName.ts` evens out differences in case, punctuation, and spacing. Other spelling differences leave a company with no jobs and no error. Run `npm run check:orgs` to find them.
-- **Small mismatches are normal.** The two pages refresh separately, up to an hour apart. Dates use UTC on the server and local time in the browser, so a count can differ slightly around midnight.
+- **Small mismatches are normal.** The two pages refresh separately, up to an hour apart, so a count can differ briefly.
+- **Dates use US Pacific time.** The server works out today's date (`src/lib/today.ts`) and sends it with the home page, so "New" labels (posted today or yesterday) and date filters are the same for every visitor. They can update a little late after midnight, until the cached page refreshes.

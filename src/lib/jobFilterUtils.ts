@@ -1,6 +1,7 @@
 import type { Job, JobDateRange, JobFilterState } from "./jobTypes";
 import { countedOptions, countValues, locationGroups, splitList, type FacetOption } from "./facets";
 import { normalizeOrgName, pickOrgRepresentatives } from "./orgName";
+import { daysBefore, getToday } from "./today";
 
 export function normalizeJobLocations(location: Job["location"]): string[] {
 	// A bare string is one location ("Ann Arbor, MI"), not a comma-separated list.
@@ -21,6 +22,11 @@ export function parseJobDate(value?: string | null): Date | null {
 
 export function formatJobDate(date: Date): string {
 	return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date);
+}
+
+/** Posted today or yesterday. */
+export function isNewJob(posted: string | null, today: string): boolean {
+	return posted !== null && posted <= today && posted >= daysBefore(today, 1);
 }
 
 export function getJobLocationOptions(jobs: Job[]) {
@@ -56,25 +62,22 @@ export function isJobDateRange(value: string): value is JobDateRange {
 	return Object.keys(DATE_RANGES).includes(value);
 }
 
-export function getDateRangeOptions(jobs: Job[]): Array<{ value: JobDateRange; label: string }> {
+export function getDateRangeOptions(jobs: Job[], today: string): Array<{ value: JobDateRange; label: string }> {
 	return (Object.keys(DATE_RANGES) as JobDateRange[]).map((value) => ({
 		value,
-		label: `${DATE_RANGES[value].label} (${filterJobsByDateRange(value, jobs).length.toLocaleString()})`,
+		label: `${DATE_RANGES[value].label} (${filterJobsByDateRange(value, jobs, today).length.toLocaleString()})`,
 	}));
 }
 
 export function filterJobsByDateRange<T extends Pick<Job, "job_posting_date">>(
 	range: JobDateRange | undefined,
-	jobs: T[]
+	jobs: T[],
+	today = getToday()
 ): T[] {
 	if (!range) return jobs;
 
-	const now = new Date();
-	const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - DATE_RANGES[range].daysBack);
-	return jobs.filter((job) => {
-		const posted = parseJobDate(job.job_posting_date);
-		return posted !== null && posted >= cutoff;
-	});
+	const cutoff = daysBefore(today, DATE_RANGES[range].daysBack);
+	return jobs.filter((job) => job.job_posting_date !== null && job.job_posting_date >= cutoff);
 }
 
 export function filterJobsByOrg(org: string | undefined, jobs: Job[]): Job[] {
@@ -91,13 +94,13 @@ function matchesLocation(location: string, selected: string): boolean {
  * Applies every filter except `skip`, which is how each dropdown counts its own options.
  * Returns `jobs` itself when nothing is set: HomeClient relies on that to keep the server's order.
  */
-export function filterJobs(jobs: Job[], filters: JobFilterState, skip?: keyof JobFilterState): Job[] {
+export function filterJobs(jobs: Job[], filters: JobFilterState, skip?: keyof JobFilterState, today?: string): Job[] {
 	const { org, keyword, department, dateRange, locations }: Partial<JobFilterState> = {
 		...filters,
 		...(skip && { [skip]: undefined }),
 	};
 
-	let result = filterJobsByDateRange(dateRange, filterJobsByOrg(org, jobs));
+	let result = filterJobsByDateRange(dateRange, filterJobsByOrg(org, jobs), today);
 	if (keyword) result = result.filter((job) => splitList(job.keywords).includes(keyword));
 	if (department) result = result.filter((job) => splitList(job.department).includes(department));
 	if (locations?.length) {

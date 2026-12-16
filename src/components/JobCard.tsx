@@ -6,13 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { departmentStyle } from "@/lib/departmentColors";
 import { splitList } from "@/lib/facets";
-import { formatJobDate, normalizeJobLocations, parseJobDate } from "@/lib/jobFilterUtils";
+import { formatJobDate, isNewJob, normalizeJobLocations, parseJobDate } from "@/lib/jobFilterUtils";
 import type { Job } from "@/lib/jobTypes";
 import type { SponsoredJob } from "@/lib/sponsoredJobs";
 import { trackApply } from "@/lib/trackApply";
 import { cn } from "@/lib/utils";
 
-const TWO_DAYS_MS = 2 * 24 * 60 * 60 * 1000;
 const MAX_KEYWORDS = 5;
 
 const TITLE = "font-semibold text-lg text-black leading-snug";
@@ -75,12 +74,7 @@ function formatLocations(locations: string[]) {
     return locations.length > 2 ? `${shown} +${locations.length - 2} more` : shown;
 }
 
-function isRecent(posted: Date) {
-    const age = Date.now() - posted.getTime();
-    return age >= 0 && age <= TWO_DAYS_MS;
-}
-
-export function JobCard({ job, logoUrl }: { job: Job; logoUrl: string | null }) {
+export function JobCard({ job, logoUrl, today }: { job: Job; logoUrl: string | null; today: string }) {
     const keywords = splitList(job.keywords);
     const departments = splitList(job.department);
     const posted = parseJobDate(job.job_posting_date);
@@ -102,7 +96,7 @@ export function JobCard({ job, logoUrl }: { job: Job; logoUrl: string | null }) 
             title={
                 <div className="flex items-baseline gap-2.5">
                     <h4 className={TITLE}>{job.job_title || "Job title not listed"}</h4>
-                    {posted && isRecent(posted) && (
+                    {isNewJob(job.job_posting_date, today) && (
                         <Badge variant="secondary" className="text-xs bg-green-50 text-green-700 border-0 shrink-0 font-semibold">
                             New
                         </Badge>

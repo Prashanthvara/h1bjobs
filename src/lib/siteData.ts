@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { COMPANY_COLUMNS, COMPANY_SUMMARY_COLUMNS, type Company, type CompanySummary } from "@/lib/companyTypes";
 import type { Job, OrgDateRow } from "@/lib/jobTypes";
 import type { LandingJob } from "@/lib/landingPages";
+import { daysBefore, getToday } from "@/lib/today";
 
 type Rows<T> = Promise<{ rows: T[]; error: string | null }>;
 
@@ -83,11 +84,7 @@ export const fetchRecentVisaJobs = (): Rows<Job> => fetchRecentRows(JOB_COLUMNS)
 export const fetchRecentLandingJobs = (): Rows<LandingJob> => fetchRecentRows(["org", "department", "location"]);
 
 /** First day of the 30-day window. Must match the "30d" range in filterJobsByDateRange. */
-export function getThirtyDayCutoff(now = new Date()): string {
-	const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
-	const pad = (part: number) => String(part).padStart(2, "0");
-	return `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
-}
+export const getThirtyDayCutoff = () => daysBefore(getToday(), 29);
 
 /** Counts in the database, so it isn't limited to 1000. null means the query failed, not zero. */
 export async function fetchVisaJobCount(): Promise<{ count: number | null; error: string | null }> {

@@ -4,6 +4,7 @@ import { HomeClient } from "@/components/HomeClient";
 import { rankJobs } from "@/lib/jobRanking";
 import { getLandingPages, isListed } from "@/lib/landingPages";
 import { fetchCompanySummaries, fetchRecentLandingJobs, fetchVisaJobCount, fetchVisaJobs } from "@/lib/siteData";
+import { getToday } from "@/lib/today";
 
 // A backstop: the scraper normally refreshes this page through POST /api/revalidate.
 export const revalidate = 3600;
@@ -29,6 +30,7 @@ export default async function HomePage() {
 
 	return (
 		<HomeClient
+			today={getToday()}
 			initialJobs={rankJobs(jobs.rows)}
 			visaJobCount={jobCount.count}
 			companies={companies.rows}

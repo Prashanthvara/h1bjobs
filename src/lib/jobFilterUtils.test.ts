@@ -6,6 +6,7 @@ import {
 	getJobLocationOptions,
 	getKeywordOptions,
 	getOrgOptions,
+	isNewJob,
 	searchJobs,
 } from "./jobFilterUtils";
 import type { Job } from "./jobTypes";
@@ -39,17 +40,21 @@ describe("dropdown options", () => {
 	});
 
 	it("counts each date range", () => {
-		const dated = [0, 3, 20, 200].map((days) => {
-			const date = new Date();
-			date.setDate(date.getDate() - days);
-			return job({ job_posting_date: date.toLocaleDateString("en-CA") });
-		});
-		expect(getDateRangeOptions(dated).map((option) => option.label)).toEqual([
-			"Last 24 hours (1)",
-			"Last 7 days (2)",
-			"Last 30 days (3)",
+		const today = "2026-12-15";
+		const dated = ["2026-12-15", "2026-12-14", "2026-12-13", "2026-12-09", "2026-12-08", "2026-11-16", "2026-11-15", null].map(
+			(job_posting_date) => job({ job_posting_date })
+		);
+		expect(getDateRangeOptions(dated, today).map((option) => option.label)).toEqual([
+			"Last 24 hours (2)",
+			"Last 7 days (4)",
+			"Last 30 days (6)",
 		]);
 	});
+});
+
+it("labels jobs posted today or yesterday as new", () => {
+	const dates = ["2026-12-16", "2026-12-15", "2026-12-14", "2026-12-13", null];
+	expect(dates.map((date) => isNewJob(date, "2026-12-15"))).toEqual([false, true, true, false, false]);
 });
 
 describe("filters", () => {
