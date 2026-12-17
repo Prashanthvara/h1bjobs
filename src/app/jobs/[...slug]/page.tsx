@@ -151,8 +151,7 @@ export default async function LandingRoute({ params }: Props) {
 
 				<div className="mx-auto grid max-w-7xl gap-12 px-7 pb-12 pt-4 md:px-[150px] xl:grid-cols-[minmax(0,1fr)_292px] xl:pb-[88px] xl:pt-8">
 					<LandingJobs
-						kind={kind}
-						page={`jobs/${path}`}
+						page={page}
 						jobs={rankJobs(jobs, resolveRankingOptions({
 							locations: [],
 							search: "",

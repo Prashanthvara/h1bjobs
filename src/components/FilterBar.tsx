@@ -20,6 +20,7 @@ interface FilterBarProps {
     /** Rendered after `filters`, once per layout. */
     extraFilter?: (width?: string) => ReactNode;
     summary: ReactNode;
+    action?: ReactNode;
     /** Omit when there is nothing to clear. */
     onClear?: () => void;
 }
@@ -33,6 +34,7 @@ export function FilterBar({
     filters,
     extraFilter,
     summary,
+    action,
     onClear,
 }: FilterBarProps) {
     const [mobileOpen, setMobileOpen] = useState(false);
@@ -106,8 +108,9 @@ export function FilterBar({
                 </div>
             </div>
 
-            <div className="max-w-7xl mx-auto px-7 md:px-[150px] py-3 flex items-center justify-between text-sm">
-                {summary}
+            <div className="max-w-7xl mx-auto px-7 md:px-[150px] py-3 flex flex-wrap items-center justify-end gap-2 text-sm">
+                <div className="mr-auto">{summary}</div>
+                {action}
                 {onClear && (
                     <Button
                         variant="ghost"

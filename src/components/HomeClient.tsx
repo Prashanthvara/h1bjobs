@@ -1,6 +1,7 @@
 "use client"
 
 import { Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
+import { AlertButton } from "@/components/alerts/AlertButton";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { Hero } from "@/components/Hero";
@@ -10,6 +11,7 @@ import { JobsList } from "@/components/JobsList";
 import { JobUrlFilters } from "@/components/JobUrlFilters";
 import { useAffinityProfile } from "@/components/useAffinityProfile";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { homeAlertTarget } from "@/lib/alerts/homeTarget";
 import type { CompanySummary } from "@/lib/companyTypes";
 import type { Job, JobDateRange, JobFilterState } from "@/lib/jobTypes";
 import {
@@ -27,6 +29,7 @@ import {
 import { hasActiveJobFilters, rankJobs, resolveRankingOptions } from "@/lib/jobRanking";
 import { recordAffinitySignal } from "@/lib/jobAffinity";
 import type { JobUrlFilterValues } from "@/lib/jobUrlFilters";
+import { getLandingPages } from "@/lib/landingPages";
 import { cn } from "@/lib/utils";
 
 interface HomeClientProps {
@@ -49,6 +52,10 @@ const FACETS = { org: "orgs", keyword: "keywords", department: "departments" } a
 export function HomeClient({ today, initialJobs, visaJobCount, companies, companyCount, browse }: HomeClientProps) {
 	const [filters, setFilters] = useState(NO_FILTERS);
 	const affinity = useAffinityProfile();
+	// Every selectable facet comes from initialJobs. Include unlisted pages in the same 30-day window.
+	const pages = useMemo(() => process.env.NEXT_PUBLIC_ALERTS_ENABLED === "true"
+		? getLandingPages(filterJobsByDateRange("30d", initialJobs, today))
+		: [], [initialJobs, today]);
 
 	// Returning the same object for a no-op change avoids re-ranking, which would reset the page number.
 	const update = useCallback((change: Partial<JobFilterState>) => {
@@ -156,6 +163,7 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 						</Select>
 					)}
 					summary={<Freshness jobs={searchedJobs} today={today} />}
+					action={<AlertButton {...homeAlertTarget(filters, pages)} accent="#0A0A0A" />}
 					onClear={hasActiveJobFilters(filters) ? () => setFilters(NO_FILTERS) : undefined}
 				/>
 

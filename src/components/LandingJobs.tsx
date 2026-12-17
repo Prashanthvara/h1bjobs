@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
+import { AlertButton } from "@/components/alerts/AlertButton";
 import { ExternalLink } from "@/components/ExternalLink";
 import { getPageLinks, PAGE_SIZE } from "@/components/JobsList";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxProps } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
+import { pageAlertTarget } from "@/lib/alerts/homeTarget";
 import { splitList } from "@/lib/facets";
 import {
     filterJobs,
@@ -18,7 +20,7 @@ import {
     searchJobs,
 } from "@/lib/jobFilterUtils";
 import type { Job, JobFilterState } from "@/lib/jobTypes";
-import type { LandingKind } from "@/lib/landingPages";
+import type { LandingPage } from "@/lib/landingPages";
 import { trackApply } from "@/lib/trackApply";
 import { cn } from "@/lib/utils";
 
@@ -90,9 +92,7 @@ function LandingJobCard({ job, logo, page, showEmployer }: LandingJobCardProps) 
 }
 
 interface LandingJobsProps {
-    kind: LandingKind;
-    /** The page's own address, used to count Apply clicks. */
-    page: string;
+    page: LandingPage;
     /** Already ranked by the server. */
     jobs: Job[];
     /** Logo paths keyed by the employer name on the job. */
@@ -102,7 +102,8 @@ interface LandingJobsProps {
     tint: string;
 }
 
-export function LandingJobs({ kind, page, jobs, logos, addedThisWeek, accent, tint }: LandingJobsProps) {
+export function LandingJobs({ page, jobs, logos, addedThisWeek, accent, tint }: LandingJobsProps) {
+    const { kind, path } = page;
     const [filters, setFilters] = useState(NO_FILTERS);
     const [pageNumber, setPageNumber] = useState(1);
     const [filtersOpen, setFiltersOpen] = useState(false);
@@ -172,8 +173,8 @@ export function LandingJobs({ kind, page, jobs, logos, addedThisWeek, accent, ti
                 </div>
             </div>
 
-            <div className="mt-4 xl:mt-5 flex items-center justify-between gap-4 text-[15px] leading-5">
-                <p aria-live="polite" className="font-semibold text-[#0A0A0A]">
+            <div className="mt-4 xl:mt-5 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-[15px] leading-5">
+                <p aria-live="polite" className="mr-auto font-semibold text-[#0A0A0A]">
                     {filtered
                         ? `${matches.length.toLocaleString("en-US")} ${matches.length === 1 ? "job matches" : "jobs match"}`
                         : `${addedThisWeek.toLocaleString("en-US")} added this week`}
@@ -185,6 +186,7 @@ export function LandingJobs({ kind, page, jobs, logos, addedThisWeek, accent, ti
                 ) : (
                     newest && <p className="text-gray-600">Newest {shortDate(newest)}</p>
                 )}
+                <AlertButton {...pageAlertTarget(page)} accent={accent} />
             </div>
 
             {matches.length === 0 ? (
@@ -194,7 +196,7 @@ export function LandingJobs({ kind, page, jobs, logos, addedThisWeek, accent, ti
             ) : (
                 <ul className="mt-4 xl:mt-5 flex flex-col gap-2.5 xl:gap-2">
                     {matches.slice((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE).map((job) => (
-                        <LandingJobCard key={job.job_id} job={job} logo={logos[job.org ?? ""]} page={page} showEmployer={kind !== "employer"} />
+                        <LandingJobCard key={job.job_id} job={job} logo={logos[job.org ?? ""]} page={`jobs/${path}`} showEmployer={kind !== "employer"} />
                     ))}
                 </ul>
             )}
