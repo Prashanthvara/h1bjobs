@@ -36,18 +36,30 @@ test("handleEmailEvents records hard bounces and complaints at the supplied time
 	}
 });
 
-test("handleEmailEvents acks delivered events and soft bounces without a db call", async () => {
+test("handleEmailEvents acks delivered and deferred events without a db call", async () => {
 	const { db, recordEvent } = fakeDb();
-	const messages = [event("delivered"), event("bounced", "soft"), event("deferred", "hard")];
+	const messages = [event("delivered"), event("deferred", "soft")];
 	await handleEmailEvents(messages, db, now);
 	expect(recordEvent).not.toHaveBeenCalled();
+	for (const msg of messages) expect(msg.ack).toHaveBeenCalledOnce();
+});
+
+test("handleEmailEvents records every bounced event, soft or without a bounce type", async () => {
+	const { db, recordEvent } = fakeDb();
+	const noBounce = message({ type: "cf.email.sending.message.bounced", payload: { recipient } });
+	const messages = [event("bounced", "soft"), noBounce];
+	await handleEmailEvents(messages, db, now);
+	expect(recordEvent.mock.calls).toEqual([
+		[{ email: recipient, type: "bounce", now }],
+		[{ email: recipient, type: "bounce", now }],
+	]);
 	for (const msg of messages) expect(msg.ack).toHaveBeenCalledOnce();
 });
 
 test("handleEmailEvents acks and logs malformed events without their payload", async () => {
 	const { db, recordEvent } = fakeDb();
 	const messages = [message(null), message({ type: "cf.email.sending.message.complained",
-		payload: { recipient: [recipient], token: "secret" } }), event("bounced", "invalid")];
+		payload: { recipient: [recipient], token: "secret" } }), message({ type: "cf.email.sending.message.bounced", payload: { recipient: 5 } })];
 	const log = vi.spyOn(console, "warn").mockImplementation(() => {});
 	try {
 		await handleEmailEvents(messages, db, now);

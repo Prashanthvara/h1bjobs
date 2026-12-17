@@ -31,11 +31,16 @@ function failedSend(error: Error) {
 }
 
 test.each([
-	"E_DAILY_LIMIT_EXCEEDED", "E_RATE_LIMIT_EXCEEDED", "E_INTERNAL_SERVER_ERROR",
+	"E_DAILY_LIMIT_EXCEEDED", "E_RATE_LIMIT_EXCEEDED",
 	"E_EMAIL_SENDING_NOT_READY", 429, "429", 10004, "10004",
 ])("retries provider code %s", async (code) => {
 	const result = await failedSend(Object.assign(new Error("try again"), { code }));
 	expect(result).toMatchObject({ ok: false, retryable: true, suppressed: false });
+});
+
+test("does not retry an ambiguous internal server error", async () => {
+	const result = await failedSend(Object.assign(new Error("boom"), { code: "E_INTERNAL_SERVER_ERROR" }));
+	expect(result).toMatchObject({ ok: false, retryable: false, suppressed: false });
 });
 
 test("retries HTTP 429", async () => {

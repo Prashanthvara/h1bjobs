@@ -6,7 +6,7 @@ import { signManageToken, signUnsubscribeToken } from "@/lib/alerts/tokens";
 import type { DigestJob, EmailMessage, SendResult } from "@/lib/alerts/types";
 
 const SEND_INTERVAL_MS = 200;
-const RUN_BUDGET_MS = 25_000;
+const RUN_BUDGET_MS = 9 * 60_000;
 
 async function sendDigest(deps: CronDeps, deliveryId: string, message: EmailMessage, jobCount: number) {
 	let result: SendResult;
@@ -24,7 +24,11 @@ async function sendDigest(deps: CronDeps, deliveryId: string, message: EmailMess
 		messageId: result.ok ? result.messageId : null, error: result.ok ? null : result.error,
 	});
 	if (!result.ok && result.suppressed) {
-		await deps.db.recordEvent({ email: message.to, type: "bounce", now: deps.now() });
+		try {
+			await deps.db.recordEvent({ email: message.to, type: "bounce", now: deps.now() });
+		} catch {
+			console.error("Could not record suppression event");
+		}
 	}
 	return status;
 }
@@ -45,41 +49,56 @@ async function processDeliveries(deps: CronDeps, runId: string, start: Date, job
 			}
 
 			const { deliveryId, subscriberId, email, alerts } = pending[0];
-			const digest = buildDigest(alerts, jobs, cfg.siteUrl);
-			if (!digest.total) {
-				await db.finishDelivery({
-					deliveryId, status: "skipped", jobCount: 0, messageId: null, error: null, now: deps.now(),
+			let digestTotal = 0;
+			let message: EmailMessage;
+			try {
+				const digest = buildDigest(alerts, jobs, cfg.siteUrl);
+				digestTotal = digest.total;
+				if (!digest.total) {
+					await db.finishDelivery({
+						deliveryId, status: "skipped", jobCount: 0, messageId: null, error: null, now: deps.now(),
+					});
+					pending.shift();
+					counts.skipped++;
+					continue;
+				}
+
+				if (attempted) await deps.sleep(SEND_INTERVAL_MS);
+				const nowSec = Math.floor(deps.now().getTime() / 1000);
+				const manage = await signManageToken(subscriberId, cfg.tokenSecret, nowSec);
+				const unsubscribe = await signUnsubscribeToken(subscriberId, cfg.tokenSecret);
+				message = digestEmail({
+					to: email, digest, since, labels: alerts.map(alert => alert.label),
+					manageUrl: `${cfg.siteUrl}/alerts/manage?t=${manage}`,
+					unsubscribePageUrl: `${cfg.siteUrl}/alerts/unsubscribe?t=${unsubscribe}`,
+					oneClickUrl: `${cfg.siteUrl}/api/alerts/unsubscribe?t=${unsubscribe}`,
+					replyTo: cfg.replyTo ?? undefined,
 				});
+			} catch {
+				// Nothing was handed to the provider, so this row can be failed safely.
+				console.error("Digest preparation failed for one subscriber");
 				pending.shift();
-				counts.skipped++;
+				await db.finishDelivery({
+					deliveryId, status: "failed", jobCount: 0, messageId: null, error: "E_DIGEST_PREPARE", now: deps.now(),
+				});
+				counts.failed++;
 				continue;
 			}
-
-			if (attempted) await deps.sleep(SEND_INTERVAL_MS);
-			const nowSec = Math.floor(deps.now().getTime() / 1000);
-			const manage = await signManageToken(subscriberId, cfg.tokenSecret, nowSec);
-			const unsubscribe = await signUnsubscribeToken(subscriberId, cfg.tokenSecret);
-			const message = digestEmail({
-				to: email, digest, since, labels: alerts.map(alert => alert.label),
-				manageUrl: `${cfg.siteUrl}/alerts/manage?t=${manage}`,
-				unsubscribePageUrl: `${cfg.siteUrl}/alerts/unsubscribe?t=${unsubscribe}`,
-				oneClickUrl: `${cfg.siteUrl}/api/alerts/unsubscribe?t=${unsubscribe}`,
-				replyTo: cfg.replyTo ?? undefined,
-			});
 			if (deps.now().getTime() >= deadline) break;
 
 			// Once attempted, this row must never be requeued by batch cleanup.
 			pending.shift();
 			attempted = true;
-			const status = await sendDigest(deps, deliveryId, message, digest.total);
+			const status = await sendDigest(deps, deliveryId, message, digestTotal);
 			if (status === "queued") break;
 			if (status !== "unknown") counts[status]++;
 		}
 		return { ...counts, paused: true };
 	} finally {
-		await Promise.all(pending.map(({ deliveryId }) => db.finishDelivery({
+		const released = await Promise.allSettled(pending.map(({ deliveryId }) => db.finishDelivery({
 			deliveryId, status: "queued", jobCount: 0, messageId: null, error: null, now: deps.now(),
 		})));
+		if (released.some(r => r.status === "rejected")) console.error("Could not requeue some unattempted deliveries");
 	}
 }
 
@@ -114,7 +133,11 @@ export async function drainConfirmations(deps: CronDeps, limit = 50): Promise<nu
 	const due = await deps.db.dueConfirmations({ limit, now: deps.now() });
 	for (const [index, { alertId, email, label }] of due.entries()) {
 		if (index) await deps.sleep(SEND_INTERVAL_MS);
-		await sendConfirmation(alertId, email, label, deps);
+		try {
+			await sendConfirmation(alertId, email, label, deps);
+		} catch {
+			console.error("Confirmation send failed");
+		}
 	}
 	return due.length;
 }

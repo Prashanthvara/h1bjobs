@@ -8,8 +8,9 @@ export interface EmailBinding {
 
 const FROM = { email: "alerts@h1bcapexemptjobs.com", name: "H1B Cap-Exempt Jobs" };
 const API_HEADERS = new Set(["from", "to", "cc", "bcc", "subject", "reply-to"]);
+// E_INTERNAL_SERVER_ERROR is not retryable: the hand-off may have succeeded, and a resend could duplicate.
 const RETRYABLE = new Set([
-	"E_DAILY_LIMIT_EXCEEDED", "E_RATE_LIMIT_EXCEEDED", "E_INTERNAL_SERVER_ERROR",
+	"E_DAILY_LIMIT_EXCEEDED", "E_RATE_LIMIT_EXCEEDED",
 	"E_EMAIL_SENDING_NOT_READY", "429", "10004",
 ]);
 

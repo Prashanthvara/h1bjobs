@@ -8,14 +8,13 @@ interface QueueMessage {
 
 // https://developers.cloudflare.com/email-service/reference/event-subscriptions/
 function suppressionEvent(body: unknown) {
-	const event = body as { type?: unknown; payload?: { recipient?: unknown; bounce?: { type?: unknown } } } | null;
+	const event = body as { type?: unknown; payload?: { recipient?: unknown; } } | null;
 	const email = event?.payload?.recipient;
 	if (typeof event?.type === "string" && typeof email === "string" && email.trim()) {
 		if (event.type === "cf.email.sending.message.complained") return { email, type: "complaint" } as const;
 		if (event.type !== "cf.email.sending.message.bounced") return null;
-		const bounce = event.payload?.bounce?.type;
-		if (bounce === "hard") return { email, type: "bounce" } as const;
-		if (bounce === "soft") return null;
+		// message.bounced is terminal (permanent, or retries exhausted); transient failures are message.deferred.
+		return { email, type: "bounce" } as const;
 	}
 	console.warn("Unrecognized email event shape");
 	return null;

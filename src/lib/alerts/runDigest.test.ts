@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { CronDeps } from "@/lib/alerts/cron";
 import type { AlertsDb } from "@/lib/alerts/db";
+import * as templates from "@/lib/alerts/templates";
 import { drainConfirmations, runDigest, runWatchdog } from "@/lib/alerts/runDigest";
 import { hashToken, verifyManageToken, verifyUnsubscribeToken } from "@/lib/alerts/tokens";
+
+vi.mock("@/lib/alerts/templates", async (orig) => {
+	const actual = await orig<typeof import("@/lib/alerts/templates")>();
+	return { ...actual, digestEmail: vi.fn(actual.digestEmail) };
+});
 
 const monday = new Date("2026-12-14T11:00:00Z");
 const cutoff = "2026-12-10T11:00:00Z";
@@ -191,7 +197,7 @@ describe("runDigest", () => {
 	test("the time budget returns unattempted claims to the queue", async () => {
 		const { deps, db, rows, send } = fakeDeps(26);
 		send.mockImplementationOnce(async () => {
-			deps.now = () => new Date(monday.getTime() + 25000);
+			deps.now = () => new Date(monday.getTime() + 9 * 60_000);
 			return ok;
 		});
 		expect(await runDigest(deps)).toEqual({ ...empty, sent: 1, paused: true });
@@ -200,10 +206,28 @@ describe("runDigest", () => {
 		expect(db.finishRun).toHaveBeenCalledOnce();
 	});
 
+	test("a template throw fails that subscriber and still sends to the next", async () => {
+		const { deps, rows, send } = fakeDeps(2);
+		vi.mocked(templates.digestEmail).mockImplementationOnce(() => { throw new Error("template"); });
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		expect(await runDigest(deps)).toEqual({ ...empty, sent: 1, failed: 1 });
+		expect(send).toHaveBeenCalledOnce();
+		expect(rows.map(row => row.status)).toEqual(["failed", "sent"]);
+	});
+
+	test("a recordEvent failure after a suppressed send is logged and the run continues", async () => {
+		const { deps, db, rows, send } = fakeDeps(2);
+		send.mockResolvedValueOnce({ ok: false, retryable: false, suppressed: true, error: "suppressed" });
+		db.recordEvent.mockRejectedValueOnce(new Error("offline"));
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		expect(await runDigest(deps)).toEqual({ ...empty, sent: 1, failed: 1 });
+		expect(rows.map(row => row.status)).toEqual(["failed", "sent"]);
+	});
+
 	test("a pacing delay cannot start another send past the deadline", async () => {
 		const { deps, rows, sleep, send } = fakeDeps(2);
 		sleep.mockImplementationOnce(async () => {
-			deps.now = () => new Date(monday.getTime() + 25000);
+			deps.now = () => new Date(monday.getTime() + 9 * 60_000);
 		});
 		expect(await runDigest(deps)).toEqual({ ...empty, sent: 1, paused: true });
 		expect(send).toHaveBeenCalledOnce();
@@ -221,6 +245,19 @@ describe("runDigest", () => {
 });
 
 describe("drainConfirmations", () => {
+	test("a sendConfirmation throw on item 1 still processes item 2", async () => {
+		const { deps, db, send } = fakeDeps();
+		db.dueConfirmations.mockResolvedValue([
+			{ alertId: "a1", email: "a@example.org", label: "A" },
+			{ alertId: "a2", email: "b@example.org", label: "B" },
+		]);
+		send.mockRejectedValueOnce(new Error("boom"));
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		expect(await drainConfirmations(deps)).toBe(2);
+		expect(send).toHaveBeenCalledTimes(2);
+		expect(db.markConfirmSent).toHaveBeenCalledOnce();
+	});
+
 	test("sending disabled does nothing", async () => {
 		const { deps, db, send } = fakeDeps();
 		deps.cfg.sendingEnabled = false;
