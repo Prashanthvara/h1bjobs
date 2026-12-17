@@ -587,8 +587,9 @@ begin
   get diagnostics v_alerts = row_count;
 
   delete from h1b_alerts.subscriber s
-    where (s.created_at < p_now - interval '7 days'
-           and not exists (select 1 from h1b_alerts.alert a where a.subscriber_id = s.id))
+    where (s.status <> 'unsubscribed' and s.created_at < p_now - interval '7 days'
+           and not exists (select 1 from h1b_alerts.alert a
+                           where a.subscriber_id = s.id and a.status <> 'removed'))
        or (s.status = 'unsubscribed' and s.unsubscribed_at < p_now - interval '30 days');
   get diagnostics v_subscribers = row_count;
 

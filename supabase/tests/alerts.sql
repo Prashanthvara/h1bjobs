@@ -294,6 +294,39 @@ begin
 end;
 $$;
 
+do $$
+declare
+  t timestamptz := '2000-05-10 10:00+00';
+  r jsonb; a jsonb; b jsonb;
+  removed_sub uuid; active_sub uuid; bounced_sub uuid;
+begin
+  r := public.alerts_subscribe('removedonly@example.test', 'all', '', 'All', 'ip', 'range', t - interval '8 days');
+  removed_sub := (r->>'subscriber_id')::uuid;
+  perform public.alerts_mark_confirm_sent((r->>'alert_id')::uuid, repeat('c', 64), t - interval '8 days');
+  perform public.alerts_confirm(repeat('c', 64), t - interval '8 days');
+  perform public.alerts_remove_alert(removed_sub, (r->>'alert_id')::uuid);
+
+  a := public.alerts_subscribe('keepactive@example.test', 'all', '', 'All', 'ip', 'range', t - interval '8 days');
+  active_sub := (a->>'subscriber_id')::uuid;
+  perform public.alerts_mark_confirm_sent((a->>'alert_id')::uuid, repeat('d', 64), t - interval '8 days');
+  perform public.alerts_confirm(repeat('d', 64), t - interval '8 days');
+
+  b := public.alerts_subscribe('bouncedgone@example.test', 'all', '', 'All', 'ip', 'range', t - interval '8 days');
+  bounced_sub := (b->>'subscriber_id')::uuid;
+  perform public.alerts_record_event('bouncedgone@example.test', 'bounce', t - interval '8 days');
+
+  perform public.alerts_purge(t);
+  assert not exists (select 1 from h1b_alerts.subscriber where id = removed_sub),
+         'a subscriber whose only alert was removed should be purged after seven days';
+  assert exists (select 1 from h1b_alerts.subscriber where id = active_sub),
+         'a subscriber with an active alert should survive purge';
+  assert not exists (select 1 from h1b_alerts.subscriber where id = bounced_sub),
+         'a bounced subscriber with no live alerts should be purged';
+  assert exists (select 1 from h1b_alerts.suppression where email = 'bouncedgone@example.test'),
+         'the suppression row should outlive the purged subscriber';
+end;
+$$;
+
 set local role anon;
 do $$
 begin
