@@ -19,3 +19,8 @@ test("invalid addresses use the unknown range", () => {
 		expect(ipRange(ip)).toBe("unknown");
 	}
 });
+
+test("IPv4-mapped IPv6 maps to the IPv4 /24", () => {
+	expect(ipRange("::ffff:203.0.113.77")).toBe("203.0.113.0/24");
+	expect(ipRange("::ffff:cb00:714d")).toBe("203.0.113.0/24");
+});

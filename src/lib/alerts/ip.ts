@@ -14,7 +14,14 @@ export function ipRange(ip: string): string {
 
 	if (!/^[0-9a-f:.]+$/i.test(ip)) return "unknown";
 	try {
-		const [left, right] = canonicalIPv6(ip).split("::");
+		const canonical = canonicalIPv6(ip);
+		const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(canonical);
+		if (mapped) {
+			const hi = parseInt(mapped[1], 16);
+			const lo = parseInt(mapped[2], 16);
+			return `${hi >> 8}.${hi & 255}.${lo >> 8}.0/24`;
+		}
+		const [left, right] = canonical.split("::");
 		const groups = left ? left.split(":") : [];
 		if (right !== undefined) {
 			const tail = right ? right.split(":") : [];
