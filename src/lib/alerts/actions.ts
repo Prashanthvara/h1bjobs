@@ -79,6 +79,16 @@ export async function handleSubscribe(body: unknown, ip: string, deps: ActionDep
 	return accepted;
 }
 
+// Setup failures (such as missing config) must look the same to the visitor as an accepted signup.
+export async function guardSubscribe(run: () => Promise<ActionResult>): Promise<ActionResult> {
+	try {
+		return await run();
+	} catch {
+		console.error("Alert signup could not be processed");
+		return accepted;
+	}
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function handleConfirm(token: string, deps: TokenDeps): Promise<ActionResult> {

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import {
-	handleConfirm, handleManage, handleSubscribe, handleUnsubscribe, sendConfirmation, type ActionDeps,
+	guardSubscribe, handleConfirm, handleManage, handleSubscribe, handleUnsubscribe, sendConfirmation, type ActionDeps,
 } from "@/lib/alerts/actions";
 import type { AlertsDb } from "@/lib/alerts/db";
 import { hashToken, newConfirmToken, signManageToken, signUnsubscribeToken } from "@/lib/alerts/tokens";
@@ -88,7 +88,7 @@ test("label comes from the page list, not the request", async () => {
 		email: signup.email, kind: "state", value: "ohio", label: "jobs in Ohio", ip, ipRange: "192.0.2.0/24", now,
 	});
 	await Promise.all(pending);
-	expect(send.mock.calls[0][0].subject).toBe("Confirm your jobs in Ohio alerts");
+	expect(send.mock.calls[0][0].subject).toBe("Confirm your alerts for jobs in Ohio");
 });
 
 test("confirm send is deferred to waitUntil and skipped when sending disabled", async () => {
@@ -339,4 +339,12 @@ test("subscribe route validates JSON and passes the real IP and allowed hostname
 		});
 		expect(routeDb.subscribe).toHaveBeenLastCalledWith(expect.objectContaining({ ip: visitor }));
 	}
+});
+
+test("a thrown setup error returns the same accepted response and logs a fixed string", async () => {
+	const log = vi.spyOn(console, "error").mockImplementation(() => {});
+	const result = await guardSubscribe(async () => { throw new Error("Missing SUPABASE_URL for alice@jhu.edu"); });
+	expect(result).toEqual(accepted);
+	expect(log).toHaveBeenCalledWith("Alert signup could not be processed");
+	expect(guardSubscribe(async () => ({ status: 400, json: { ok: false } }))).resolves.toEqual({ status: 400, json: { ok: false } });
 });
