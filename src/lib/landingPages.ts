@@ -21,7 +21,7 @@ export const MIN_LISTED_JOBS = 25;
 /** Below this, search engines are asked not to index the page. */
 export const MIN_INDEXED_JOBS = 10;
 
-const PREFIXES: Record<LandingKind, string> = { field: "", state: "in/", employer: "at/" };
+export const PREFIXES: Record<LandingKind, string> = { field: "", state: "in/", employer: "at/" };
 
 /** Facilities jobs rarely meet the H-1B degree requirement, and "Other" means nothing to a visitor. */
 const EXCLUDED_FIELDS = new Set(["facilities", "other"]);
@@ -58,6 +58,10 @@ export function getLandingPages(jobs: LandingJob[]): LandingPage[] {
 }
 
 export const isListed = (page: LandingPage) => page.count >= MIN_LISTED_JOBS;
+
+export function jobMatchesPage(kind: LandingKind, path: string, job: LandingJob): boolean {
+	return pathsFor(kind, job).includes(path);
+}
 
 export function jobsForPage<T extends LandingJob>(jobs: T[], page: LandingPage): T[] {
 	return jobs.filter((job) => pathsFor(page.kind, job).includes(page.path));
