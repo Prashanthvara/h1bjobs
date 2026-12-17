@@ -57,7 +57,7 @@ Visitors can sign up on any job page for a Monday and Thursday email of new matc
 | `TURNSTILE_SECRET_KEY` | Worker secret | Verifies the sign-up widget |
 | `ALERTS_FOUNDER_EMAIL` | Worker secret | Receives the watchdog and busy-signup alerts |
 | `ALERTS_REPLY_TO` | Worker secret, optional | Reply-To on emails |
-| `ALERTS_SENDING_ENABLED` | Worker variable | Kill switch. Nothing is emailed unless it is `true` |
+| `ALERTS_SENDING_ENABLED` | Worker secret | Kill switch. Nothing is emailed unless it is `true` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Build time | Turnstile site key |
 | `NEXT_PUBLIC_ALERTS_ENABLED` | Build time | Launch flag. The sign-up button shows only when it is `true` |
 

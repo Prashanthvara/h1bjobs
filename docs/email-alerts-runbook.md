@@ -33,13 +33,13 @@ Current state of the domain: SPF `-all`, DMARC `p=reject` with strict alignment,
   - The DKIM record(s) at `<selector>._domainkey.h1bcapexemptjobs.com` (CNAME or TXT, as shown). The empty wildcard DKIM record does not block specific selectors, but delete it if onboarding says it conflicts.
   - The bounce domain records, including `cf-bounce._domainkey.h1bcapexemptjobs.com` and the related return-path records if shown. Confirm `cf-bounce._domainkey` resolves: `dig +short TXT cf-bounce._domainkey.h1bcapexemptjobs.com`.
   - No MX is required for sending. Do not add one unless onboarding asks.
-- [ ] DMARC at `_dmarc.h1bcapexemptjobs.com`, relaxed alignment, with a report address. Keep `p=reject` while testing only if the other records already pass; the safe order is to start at quarantine until step 10 shows passes:
+- [ ] DMARC at `_dmarc.h1bcapexemptjobs.com`. Set this now, alongside the Email Sending records, and keep `p=reject`:
 
   ```
-  v=DMARC1; p=quarantine; adkim=r; aspf=r; rua=mailto:you@yourdomain
+  v=DMARC1; p=reject; adkim=r; aspf=r; rua=mailto:you@yourdomain
   ```
 
-  Do not return to `p=reject` until the step 10 messages show `dmarc=pass` in Gmail, Outlook and a .edu inbox. Then set `p=reject; adkim=r; aspf=r; rua=mailto:you@yourdomain`. Never go back to strict alignment (`adkim=s; aspf=s`): the return-path domain differs from the From domain, and strict alignment will fail SPF alignment.
+  Why reject stays: the step 10 test mail goes only to your own inboxes, so a misconfiguration shows up as a rejection there without weakening spoofing protection for the domain. Only the alignment (relaxed) and the report address change. Do not go back to strict alignment (`adkim=s; aspf=s`): the return-path domain differs from the From domain, so strict alignment may fail alignment.
 - [ ] Wait for the dashboard to show the domain as verified.
 
 ## 5. Turnstile widget
@@ -134,6 +134,8 @@ Turn sending on for the test (still no public button):
 npx wrangler secret put ALERTS_SENDING_ENABLED     # value: true
 ```
 
+While sending is on for testing, `/api/alerts/subscribe` is reachable by anyone who has a Turnstile token, because the UI flag only hides the button. Keep the test window short.
+
 Cycle 1, confirmation:
 
 - [ ] Build locally with the flag on and use the site, or POST directly:
@@ -178,7 +180,7 @@ select status, count(*) from h1b_alerts.delivery
 
 - [ ] Run the cycle on two separate Monday or Thursday sends. Each must land in the inbox, not spam, with `dmarc=pass`.
 - [ ] Click one-click unsubscribe in Gmail's UI (the "Unsubscribe" link at the top) and check the subscriber becomes `unsubscribed`.
-- [ ] When mail passes in all inboxes for both cycles, set DMARC to `p=reject` with relaxed alignment (step 4).
+- [ ] When mail passes in all inboxes for both cycles, confirm the DMARC record is still `p=reject; adkim=r; aspf=r` (step 4) and read the first `rua` reports.
 
 ## 11. Go live
 
@@ -192,7 +194,7 @@ select status, count(*) from h1b_alerts.delivery
 - Hide the button: set `NEXT_PUBLIC_ALERTS_ENABLED` to `false` (or unset) and redeploy. Existing subscribers keep working (confirm, manage and unsubscribe pages and one-click unsubscribe remain available, so keep those routes live).
 - Disable the cron entirely: remove `triggers.crons` from `wrangler.jsonc` and redeploy. Only do this together with the kill switch.
 - Undo the database: the alerts tables are isolated and unused by the site. To remove all of it, in order: `drop schema h1b_alerts cascade;` then drop the `public.alerts_*` functions (`select proname from pg_proc where proname like 'alerts\_%'`). `public.job.first_seen_at` is harmless; leave it.
-- Revert the DMARC change only if the mail is breaking other senders on the domain.
+- Revert the DMARC alignment change (not the policy) only if the mail is breaking other senders on the domain.
 
 ## Operations notes
 
@@ -204,7 +206,7 @@ At 13:00 UTC on Mondays and Thursdays the Worker emails `ALERTS_FOUNDER_EMAIL` w
 - More than 5 deliveries failed, and more than 5 percent of the attempts failed.
 - The newest job was first seen over 30 hours ago. The scraper has probably stopped inserting jobs, or `first_seen_at` is no longer being set.
 
-No email means all three checks passed. If the watchdog itself is silent because sending is off or `ALERTS_FOUNDER_EMAIL` is unset, the log line `Watchdog skipped because the founder address is unset` appears. A separate alert goes to the same address when more than 20 sign-ups are pending in an hour (possible abuse).
+No email means all three checks passed. The watchdog does nothing while sending is off. If `ALERTS_FOUNDER_EMAIL` is unset, it logs `Watchdog skipped because the founder address is unset` and sends nothing. A separate alert goes to the same address when more than 20 sign-ups are pending in an hour (possible abuse).
 
 ### Reading digest runs and deliveries
 
