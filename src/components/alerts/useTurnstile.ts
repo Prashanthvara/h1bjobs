@@ -93,7 +93,7 @@ export function useTurnstile() {
 				else reject(new Error("Turnstile verification failed"));
 			};
 			// The deadline includes script loading, not just the challenge.
-			const timer = setTimeout(finish, 15_000);
+			const timer = setTimeout(finish, 30_000);
 			pending.current = finish;
 			ensureWidget().then((ready) => {
 				if (!ready) finish();

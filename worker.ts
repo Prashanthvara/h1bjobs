@@ -18,7 +18,7 @@ function logCronFailure() {
 export default {
 	fetch: handler.fetch,
 
-	async scheduled(controller, env, ctx) {
+	async scheduled(controller, env) {
 		const vars = env as Record<string, unknown>;
 		console.log(`Alerts cron start, sending enabled: ${vars.ALERTS_SENDING_ENABLED === "true"}`);
 		try {
@@ -32,7 +32,7 @@ export default {
 				newestFirstSeen: () => newestFirstSeen(cfg),
 				sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 			};
-			ctx.waitUntil(runCron(new Date(controller.scheduledTime), deps).catch(logCronFailure));
+			await runCron(new Date(controller.scheduledTime), deps).catch(logCronFailure);
 		} catch {
 			logCronFailure();
 		}

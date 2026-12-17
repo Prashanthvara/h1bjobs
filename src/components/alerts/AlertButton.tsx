@@ -15,13 +15,15 @@ function AlertForm({ kind, value, label, accent }: AlertButtonProps) {
 	const [status, setStatus] = useState<Status>("idle");
 	const emailId = useId();
 	const input = useRef<HTMLInputElement>(null);
+	const inFlight = useRef(false);
 	const { container, getToken, reset } = useTurnstile();
 	const suggestion = suggestEmail(email);
 	const sending = status === "sending";
 
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (sending || status === "done") return;
+		if (inFlight.current || sending || status === "done") return;
+		inFlight.current = true;
 		try {
 			if (!normalizeEmail(email)) {
 				setStatus("invalid");
@@ -42,6 +44,7 @@ function AlertForm({ kind, value, label, accent }: AlertButtonProps) {
 		} catch {
 			setStatus("error");
 		} finally {
+			inFlight.current = false;
 			reset();
 		}
 	}
