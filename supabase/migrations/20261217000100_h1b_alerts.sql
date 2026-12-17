@@ -495,6 +495,7 @@ as $$
 declare
   v_run h1b_alerts.digest_run%rowtype;
   v_completed boolean;
+  v_unknown integer;
 begin
   select * into v_run from h1b_alerts.digest_run where id = p_run_id for update;
   if not found then
@@ -505,17 +506,21 @@ begin
     select count(*) filter (where status = 'sent'),
            count(*) filter (where status = 'skipped'),
            count(*) filter (where status = 'failed'),
+           count(*) filter (where status = 'unknown'),
            count(*) filter (where status in ('queued', 'sending')) = 0
-      into v_run.sent, v_run.skipped, v_run.failed, v_completed
+      into v_run.sent, v_run.skipped, v_run.failed, v_unknown, v_completed
       from h1b_alerts.delivery where run_id = p_run_id;
     if v_completed then
       update h1b_alerts.digest_run
         set completed_at = p_now, sent = v_run.sent, skipped = v_run.skipped, failed = v_run.failed
         where id = p_run_id;
     end if;
+  else
+    select count(*) into v_unknown from h1b_alerts.delivery
+      where run_id = p_run_id and status = 'unknown';
   end if;
   return jsonb_build_object('completed', v_completed, 'sent', v_run.sent,
-                            'skipped', v_run.skipped, 'failed', v_run.failed);
+                            'skipped', v_run.skipped, 'failed', v_run.failed, 'unknown', v_unknown);
 end;
 $$;
 revoke all on function public.alerts_finish_run(uuid, timestamptz) from public, anon, authenticated;
@@ -527,7 +532,9 @@ returns jsonb
   set search_path = ''
 as $$
   select jsonb_build_object('run_id', r.id, 'completed_at', r.completed_at,
-                            'sent', r.sent, 'skipped', r.skipped, 'failed', r.failed)
+                            'sent', r.sent, 'skipped', r.skipped, 'failed', r.failed,
+                            'unknown', (select count(*) from h1b_alerts.delivery d
+                                        where d.run_id = r.id and d.status = 'unknown'))
     from h1b_alerts.digest_run r where r.run_date = p_run_date;
 $$;
 revoke all on function public.alerts_run_status(date) from public, anon, authenticated;
@@ -583,7 +590,8 @@ declare
   v_rate_limits integer;
 begin
   delete from h1b_alerts.alert
-    where status = 'pending' and created_at < p_now - interval '7 days';
+    where status = 'pending'
+      and greatest(created_at, coalesce(confirm_sent_at, created_at)) < p_now - interval '7 days';
   get diagnostics v_alerts = row_count;
 
   delete from h1b_alerts.subscriber s

@@ -265,8 +265,9 @@ begin
   perform public.alerts_finish_delivery((next_batch->1->>'delivery_id')::uuid, 'queued',
                                         0, null, 'late callback', t + interval '11 minutes');
   result := public.alerts_finish_run(rid, t + interval '12 minutes');
-  assert result = '{"completed":true,"sent":1,"skipped":2,"failed":1}'::jsonb,
+  assert result = '{"completed":true,"sent":1,"skipped":2,"failed":1,"unknown":1}'::jsonb,
          'terminal rows finish the run even after a late retry request';
+  assert (public.alerts_run_status(run_day)->>'unknown')::int = 1, 'run status should report unknown deliveries';
   assert (public.alerts_run_status(run_day)->>'completed_at')::timestamptz = t + interval '12 minutes',
          'watchdog should see the completion time';
 end;
@@ -291,6 +292,19 @@ begin
          'an eight-day-old pending alert should be purged';
   assert exists (select 1 from h1b_alerts.alert where id = (recent_signup->>'alert_id')::uuid),
          'an alert exactly seven days old should survive';
+end;
+$$;
+
+do $$
+declare
+  t timestamptz := '2000-04-20 10:00+00';
+  r jsonb;
+begin
+  r := public.alerts_subscribe('resent@example.test', 'all', '', 'All', 'ip', 'range', t - interval '8 days');
+  perform public.alerts_mark_confirm_sent((r->>'alert_id')::uuid, repeat('e', 64), t - interval '2 days');
+  perform public.alerts_purge(t);
+  assert exists (select 1 from h1b_alerts.alert where id = (r->>'alert_id')::uuid),
+         'a pending alert created eight days ago but sent two days ago should survive purge';
 end;
 $$;
 
