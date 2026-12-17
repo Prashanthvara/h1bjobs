@@ -77,6 +77,12 @@ test("no matching jobs gives total 0 and no sections", () => {
 	expect(buildDigest([ohio], [job("1")], site)).toEqual({ total: 0, shown: 0, sections: [] });
 });
 
+test("subject drops the employer when it is not listed", () => {
+	const digest = buildDigest([research], [job("1", { org: null })], site);
+	expect(subjectFor(digest)).toBe("Research Data Analyst");
+	expect(subjectFor({ ...digest, total: 3 })).toBe("Research Data Analyst + 2 more");
+});
+
 test("subject trims to 70 chars and handles one job", () => {
 	const digest = buildDigest([research], [job("1")], site);
 	expect(subjectFor(digest)).toBe("Research Data Analyst at Johns Hopkins University");

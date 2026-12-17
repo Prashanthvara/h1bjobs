@@ -14,6 +14,16 @@ const font = "font-family:Outfit,system-ui,-apple-system,'Segoe UI',sans-serif";
 const divider = "border-top:1px solid #ececf0";
 const linkStyle = "color:#4338CA;font-weight:600;text-decoration:underline";
 
+function displayLabel(label: string): string {
+	return label === "jobs" ? "all jobs" : label;
+}
+
+function joinLabels(labels: string[]): string {
+	const items = labels.map(displayLabel);
+	if (items.length < 2) return items.join("");
+	return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
 function link(url: string, label: string, style = linkStyle): string {
 	return `<a href="${escapeHtml(url)}" style="${style}">${escapeHtml(label)}</a>`;
 }
@@ -51,7 +61,7 @@ export function confirmationEmail({ to, label, confirmUrl }: {
 	label: string;
 	confirmUrl: string;
 }): EmailMessage {
-	const subject = `Confirm your ${label} alerts`;
+	const subject = `Confirm your alerts for ${displayLabel(label)}`;
 	const button = "Confirm my alert";
 	const note = "This link works for 7 days. If you didn't ask for this, ignore it.";
 	const buttonStyle = "display:inline-block;background:#4338CA;color:#ffffff;padding:14px 22px;border-radius:8px;font-weight:600;text-decoration:none";
@@ -66,7 +76,8 @@ export function confirmationEmail({ to, label, confirmUrl }: {
 
 function jobRow(job: DigestJob) {
 	const title = job.job_title || "Job title not listed";
-	const url = safeHref(job.url);
+	const href = safeHref(job.url);
+	const url = /^https?:\/\//i.test(href) ? href : "";
 	const details = [job.org || "Employer not listed", ...(job.location ?? [])].filter(Boolean).join(" · ");
 	return {
 		html: `<tr><td style="${divider};padding:15px 0;line-height:1.5">
@@ -93,7 +104,7 @@ export function digestEmail({
 	const rows: string[] = [];
 	const text = [heading];
 	for (const section of digest.sections) {
-		const title = `${section.label} (${section.total})`;
+		const title = `${displayLabel(section.label)} (${section.total})`;
 		rows.push(`<tr><td style="padding:10px 0"><h2 style="margin:0;font-size:18px">${escapeHtml(title)}</h2></td></tr>`);
 		text.push(title);
 		for (const job of section.jobs) {
@@ -106,7 +117,7 @@ export function digestEmail({
 		text.push(`${browse}: ${section.pageUrl}`);
 	}
 
-	const reason = `You get this because you asked for ${labels.join(", ")} alerts on h1bcapexemptjobs.com. Sent Mondays and Thursdays, only when there's something new.`;
+	const reason = `You get this because you asked for alerts for ${joinLabels(labels)} on h1bcapexemptjobs.com. Sent Mondays and Thursdays, only when there's something new.`;
 	const footer = `<p style="margin:0 0 10px">${escapeHtml(reason)}</p>
 		<p style="margin:0 0 10px">${link(manageUrl, "Manage alerts")} · ${link(unsubscribePageUrl, "Unsubscribe")}</p>`;
 	text.push(reason, `Manage alerts: ${manageUrl}\nUnsubscribe: ${unsubscribePageUrl}`, POSTAL_ADDRESS);

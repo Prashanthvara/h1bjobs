@@ -56,7 +56,7 @@ test("digest has postal address, manage and unsubscribe links, and RFC 8058 head
 		expect(body).not.toContain(oneClickUrl);
 		expect(body).toContain(POSTAL_ADDRESS);
 	}
-	expect(message.text).toContain("You get this because you asked for research jobs alerts on h1bcapexemptjobs.com. Sent Mondays and Thursdays, only when there's something new.");
+	expect(message.text).toContain("You get this because you asked for alerts for research jobs on h1bcapexemptjobs.com. Sent Mondays and Thursdays, only when there's something new.");
 	expect(message.html).toContain(`href="${manageUrl}"`);
 	expect(message.html).toContain(`href="${unsubscribePageUrl}"`);
 	expect(message.html).toContain(`href="${pageUrl}"`);
@@ -76,8 +76,26 @@ test("multiple alerts use the full total, a generic heading and a browse link pe
 		expect(body).toContain("Browse all jobs in Ohio");
 		expect(body).toContain(ohio);
 		expect(body).toContain("jobs in Ohio (12)");
-		expect(body).toContain("research jobs, jobs in Ohio alerts");
+		expect(body).toContain("alerts for research jobs and jobs in Ohio on");
 	}
+});
+
+test("job titles are only linked for absolute http(s) urls", () => {
+	for (const url of ["/relative/path", "ftp://example.org/job", null]) {
+		const { html, text } = digestEmail({ ...options, digest: digest({ url }) });
+		expect(html).toContain("Analyst");
+		expect(html).not.toContain('href="/relative/path"');
+		expect(html).not.toContain("ftp://");
+		expect(text).not.toContain("ftp://");
+		expect(html).not.toContain('href="/relative');
+	}
+});
+
+test("the all-jobs alert reads naturally", () => {
+	const message = confirmationEmail({ to, label: "jobs", confirmUrl: site + "/alerts/confirm?t=t" });
+	expect(message.subject).toBe("Confirm your alerts for all jobs");
+	const digestMessage = digestEmail({ ...options, labels: ["jobs"], digest: digest() });
+	expect(digestMessage.text).toContain("asked for alerts for all jobs on");
 });
 
 test("digest never contains sponsor or visa badge copy", () => {
@@ -89,7 +107,7 @@ test("confirmation email has one confirm link, 7-day note, no visitor text", () 
 	const confirmUrl = site + "/alerts/confirm?t=token";
 	const message = confirmationEmail({ to, label, confirmUrl });
 	expect(message.to).toBe(to);
-	expect(message.subject).toBe("Confirm your research jobs alerts");
+	expect(message.subject).toBe("Confirm your alerts for research jobs");
 	expect(message.html.match(/<a\b/g)).toHaveLength(1);
 	expect(message.html).toContain(`href="${confirmUrl}"`);
 	for (const body of [message.html, message.text]) {

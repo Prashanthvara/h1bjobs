@@ -61,9 +61,10 @@ export function subjectFor(digest: Digest): string {
 	if (!lead) return "";
 
 	const title = lead.job_title?.replace(/\s+/g, " ").trim() || "Job";
-	const org = lead.org?.replace(/\s+/g, " ").trim() || "Employer not listed";
+	const org = lead.org?.replace(/\s+/g, " ").trim();
 	const more = digest.total > 1 ? ` + ${digest.total - 1} more` : "";
 	// Leave room for at least the title ellipsis even with an unusually long employer name.
-	const suffix = ` at ${shorten(org, 70 - "… at ".length - more.length)}${more}`;
+	const employer = org ? ` at ${shorten(org, 70 - "… at ".length - more.length)}` : "";
+	const suffix = employer + more;
 	return shorten(title, 70 - suffix.length) + suffix;
 }
