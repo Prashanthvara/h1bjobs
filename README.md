@@ -46,6 +46,23 @@ The scripts read both files. If a variable is set in more than one place, your s
 
 Email alerts use the Cloudflare `EMAIL` binding and hourly cron (`0 * * * *`) in `wrangler.jsonc`. Digests run Mondays and Thursdays at 11:00 UTC, with a retry at 12:00 and a watchdog check at 13:00. Leave `ALERTS_SENDING_ENABLED` unset or set it to `false` in `.dev.vars` to keep local sending off.
 
+### Email alerts
+
+Visitors can sign up on any job page for a Monday and Thursday email of new matching jobs, with double opt-in and one-click unsubscribe. Everything runs in the site's Worker (route handlers, an hourly `scheduled` handler and a queue consumer for bounces), with state in the `h1b_alerts` Postgres schema. Emails are transactional only.
+
+| Variable | Kind | Purpose |
+|---|---|---|
+| `SUPABASE_SERVICE_ROLE_KEY` | Worker secret | Calls the alerts functions |
+| `ALERTS_TOKEN_SECRET` | Worker secret | Signs manage and unsubscribe links (`openssl rand -base64 32`) |
+| `TURNSTILE_SECRET_KEY` | Worker secret | Verifies the sign-up widget |
+| `ALERTS_FOUNDER_EMAIL` | Worker secret | Receives the watchdog and busy-signup alerts |
+| `ALERTS_REPLY_TO` | Worker secret, optional | Reply-To on emails |
+| `ALERTS_SENDING_ENABLED` | Worker variable | Kill switch. Nothing is emailed unless it is `true` |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Build time | Turnstile site key |
+| `NEXT_PUBLIC_ALERTS_ENABLED` | Build time | Launch flag. The sign-up button shows only when it is `true` |
+
+Launch steps, DNS, rollback and operations are in `docs/email-alerts-runbook.md`.
+
 ## Commands
 
 | Command | What it does |

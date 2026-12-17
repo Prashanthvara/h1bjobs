@@ -51,7 +51,8 @@ next-env.d.ts
 .playwright-mcp/
 
 # local docs / plans
-/docs
+/docs/*
+!/docs/email-alerts-runbook.md
 
 # local analytics / security exports (never commit — this repo is public)
 # Root-scoped on purpose: a blanket *.csv would swallow legitimate data files
