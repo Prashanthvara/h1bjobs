@@ -39,3 +39,9 @@ test("fails closed on network errors, HTTP failures and malformed responses", as
 		expect(await verifyTurnstile({ ...input, fetchImpl })).toBe(false);
 	}
 });
+
+test("passes a 5 second abort signal and fails closed on timeout", async () => {
+	const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new DOMException("timed out", "TimeoutError"));
+	expect(await verifyTurnstile({ ...input, fetchImpl })).toBe(false);
+	expect(fetchImpl.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
+});

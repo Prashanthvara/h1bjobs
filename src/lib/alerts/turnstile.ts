@@ -10,6 +10,7 @@ export async function verifyTurnstile(a: {
 	try {
 		const response = await request("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
 			method: "POST",
+			signal: AbortSignal.timeout(5000),
 			body: new URLSearchParams({ secret: a.secret, response: a.token, remoteip: a.ip }),
 		});
 		if (!response.ok) return false;

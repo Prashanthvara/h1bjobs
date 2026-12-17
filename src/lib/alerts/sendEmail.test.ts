@@ -11,7 +11,7 @@ test("uses the binding fields and passes through the one-click unsubscribe heade
 		"List-Unsubscribe": "<https://h1bcapexemptjobs.com/api/alerts/unsubscribe?t=u.1.sig>",
 		"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 	};
-	const result = await createSender({ send }, { replyTo })({
+	const result = await createSender({ send }, { replyTo, enabled: true })({
 		...msg,
 		headers: { ...headers, From: "bad", To: "bad", cc: "bad", Bcc: "bad", Subject: "bad", "Reply-To": "bad" },
 	});
@@ -21,13 +21,13 @@ test("uses the binding fields and passes through the one-click unsubscribe heade
 
 test("omits unset replyTo and handles a missing message ID", async () => {
 	const send = vi.fn().mockResolvedValue(undefined);
-	expect(await createSender({ send }, { replyTo: null })(msg)).toEqual({ ok: true, messageId: null });
+	expect(await createSender({ send }, { replyTo: null, enabled: true })(msg)).toEqual({ ok: true, messageId: null });
 	expect(send.mock.calls[0][0]).toStrictEqual({ ...msg, from });
 });
 
 function failedSend(error: Error) {
 	const send = vi.fn().mockRejectedValue(error);
-	return createSender({ send }, { replyTo: null })(msg);
+	return createSender({ send }, { replyTo: null, enabled: true })(msg);
 }
 
 test.each([
@@ -65,7 +65,15 @@ test("treats an invalid binding argument as permanent", async () => {
 });
 
 test("reports a missing binding", async () => {
-	expect(await createSender(undefined, { replyTo: null })(msg)).toEqual({
+	expect(await createSender(undefined, { replyTo: null, enabled: true })(msg)).toEqual({
 		ok: false, retryable: false, suppressed: false, error: "email binding missing",
 	});
+});
+
+test("a disabled sender fails without calling the binding", async () => {
+	const send = vi.fn();
+	const result = await createSender({ send }, { replyTo: null, enabled: false })(msg);
+	expect(result).toMatchObject({ ok: false, retryable: false, suppressed: false });
+	expect(result.ok === false && result.error).toContain("E_SENDING_DISABLED");
+	expect(send).not.toHaveBeenCalled();
 });

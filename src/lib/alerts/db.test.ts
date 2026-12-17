@@ -80,12 +80,12 @@ test("starts a run and reads the earliest queued cutoff", async () => {
 	expect(rpc).toHaveBeenCalledWith("alerts_min_cutoff", { p_run_id: "r" });
 });
 
-test("maps claimed deliveries including nested alert cutoffs", async () => {
+test("maps claimed deliveries and keeps alerts in the SubscriberAlert shape", async () => {
 	const { db, rpc } = fakeDb([{
 		delivery_id: "d", subscriber_id: "s", email, alerts: [{ ...target, last_cutoff_at: iso }],
 	}]);
 	expect(await db.claimDeliveries({ runId: "r", limit: 25, now })).toEqual([{
-		deliveryId: "d", subscriberId: "s", email, alerts: [{ ...target, lastCutoffAt: iso }],
+		deliveryId: "d", subscriberId: "s", email, alerts: [{ ...target, last_cutoff_at: iso }],
 	}]);
 	expect(rpc).toHaveBeenCalledWith("alerts_claim_deliveries", { p_run_id: "r", p_limit: 25, p_now: iso });
 });

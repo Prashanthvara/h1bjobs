@@ -21,7 +21,7 @@ interface ClaimedDelivery {
 	deliveryId: string;
 	subscriberId: string;
 	email: string;
-	alerts: (AlertTarget & { lastCutoffAt: string })[];
+	alerts: SubscriberAlert[];
 }
 
 export interface AlertsDb {
@@ -138,7 +138,7 @@ export function createAlertsDbWithClient(client: RpcClient): AlertsDb {
 				deliveryId: row.delivery_id,
 				subscriberId: row.subscriber_id,
 				email: row.email,
-				alerts: row.alerts.map(({ last_cutoff_at, ...target }) => ({ ...target, lastCutoffAt: last_cutoff_at })),
+				alerts: row.alerts,
 			}));
 		},
 

@@ -26,9 +26,12 @@ function sendFailure(cause: unknown): SendResult {
 
 export function createSender(
 	binding: EmailBinding | undefined,
-	opts: { replyTo: string | null }
+	opts: { replyTo: string | null; enabled: boolean }
 ): (msg: EmailMessage) => Promise<SendResult> {
 	return async ({ to, subject, html, text, headers }) => {
+		if (!opts.enabled) {
+			return { ok: false, retryable: false, suppressed: false, error: "E_SENDING_DISABLED: sending is disabled" };
+		}
 		if (!binding) {
 			return { ok: false, retryable: false, suppressed: false, error: "email binding missing" };
 		}
