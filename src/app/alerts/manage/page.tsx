@@ -16,7 +16,15 @@ async function loadSubscriber(token: string) {
 }
 
 export default async function ManagePage({ searchParams }: { searchParams: SearchParams }) {
-	const { t, done, expired } = await searchParams;
+	const { t, done, expired, error } = await searchParams;
+	if (error === "1") {
+		return (
+			<>
+				<h1>Something went wrong</h1>
+				<p>Something went wrong, please try again.</p>
+			</>
+		);
+	}
 	const token = typeof t === "string" ? t : "";
 	const subscriber = expired !== "1" && token ? await loadSubscriber(token).catch(() => undefined) : null;
 	if (subscriber === undefined) {

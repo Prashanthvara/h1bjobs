@@ -4,7 +4,7 @@ import { alertsConfig } from "@/lib/alerts/config";
 import { createAlertsDb } from "@/lib/alerts/db";
 import { createSender, type EmailBinding } from "@/lib/alerts/sendEmail";
 import { verifyTurnstile } from "@/lib/alerts/turnstile";
-import { getLandingPages, isListed } from "@/lib/landingPages";
+import { getLandingPages } from "@/lib/landingPages";
 import { fetchRecentLandingJobs } from "@/lib/siteData";
 
 declare global {
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
 		async loadPages() {
 			const { rows, error } = await fetchRecentLandingJobs();
 			if (error !== null) throw new Error(error);
-			return getLandingPages(rows).filter(isListed);
+			return getLandingPages(rows);
 		},
 	});
 	return actionResponse(result, cfg.siteUrl);

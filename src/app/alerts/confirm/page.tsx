@@ -3,7 +3,15 @@ export const dynamic = "force-dynamic";
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export default async function ConfirmPage({ searchParams }: { searchParams: SearchParams }) {
-	const { t, done, expired } = await searchParams;
+	const { t, done, expired, error } = await searchParams;
+	if (error === "1") {
+		return (
+			<>
+				<h1>Something went wrong</h1>
+				<p>Something went wrong, please try again.</p>
+			</>
+		);
+	}
 	if (expired !== "1" && typeof done === "string" && done) {
 		return (
 			<>

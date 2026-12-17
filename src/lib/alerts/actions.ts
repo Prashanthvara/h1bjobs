@@ -79,19 +79,35 @@ export async function handleSubscribe(body: unknown, ip: string, deps: ActionDep
 	return accepted;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function handleConfirm(token: string, deps: TokenDeps): Promise<ActionResult> {
-	const result = await deps.db.confirm({ tokenHash: await hashToken(token), now: deps.now() });
-	const query = result.ok ? `done=${encodeURIComponent(result.label)}` : "expired=1";
-	return { status: 303, redirect: `/alerts/confirm?${query}` };
+	try {
+		const result = await deps.db.confirm({ tokenHash: await hashToken(token), now: deps.now() });
+		const query = result.ok ? `done=${encodeURIComponent(result.label)}` : "expired=1";
+		return { status: 303, redirect: `/alerts/confirm?${query}` };
+	} catch {
+		console.error("Could not confirm an alert");
+		return { status: 303, redirect: "/alerts/confirm?error=1" };
+	}
 }
 
 export async function handleUnsubscribe(
 	token: string, form: URLSearchParams, deps: TokenDeps,
 ): Promise<ActionResult> {
-	const subscriberId = await verifyUnsubscribeToken(token, deps.cfg.tokenSecret);
-	if (subscriberId) await deps.db.unsubscribe({ subscriberId, now: deps.now() });
-	if (form.get("List-Unsubscribe") === "One-Click") return { status: 200, text: "Unsubscribed" };
-	return { status: 303, redirect: `/alerts/unsubscribe?${subscriberId ? "done" : "expired"}=1` };
+	if (form.get("List-Unsubscribe") === "One-Click") {
+		const subscriberId = await verifyUnsubscribeToken(token, deps.cfg.tokenSecret);
+		if (subscriberId) await deps.db.unsubscribe({ subscriberId, now: deps.now() });
+		return { status: 200, text: "Unsubscribed" };
+	}
+	try {
+		const subscriberId = await verifyUnsubscribeToken(token, deps.cfg.tokenSecret);
+		if (subscriberId) await deps.db.unsubscribe({ subscriberId, now: deps.now() });
+		return { status: 303, redirect: `/alerts/unsubscribe?${subscriberId ? "done" : "expired"}=1` };
+	} catch {
+		console.error("Could not unsubscribe");
+		return { status: 303, redirect: "/alerts/unsubscribe?error=1" };
+	}
 }
 
 export async function handleManage(token: string, form: URLSearchParams, deps: TokenDeps): Promise<ActionResult> {
@@ -101,23 +117,28 @@ export async function handleManage(token: string, form: URLSearchParams, deps: T
 
 	const action = form.get("action");
 	const alertId = form.get("alert");
-	if (action === "remove" && alertId) {
-		await deps.db.removeAlert({ subscriberId, alertId });
-	} else if (action === "unsubscribe") {
-		await deps.db.unsubscribe({ subscriberId, now });
-	} else {
-		return invalid;
+	if (!(action === "unsubscribe" || (action === "remove" && alertId && UUID.test(alertId)))) return invalid;
+	try {
+		if (action === "remove" && alertId) await deps.db.removeAlert({ subscriberId, alertId });
+		else await deps.db.unsubscribe({ subscriberId, now });
+	} catch {
+		console.error("Could not update alerts");
+		return { status: 303, redirect: `/alerts/manage?t=${encodeURIComponent(token)}&error=1` };
 	}
 	return { status: 303, redirect: `/alerts/manage?t=${encodeURIComponent(token)}&done=1` };
 }
 
 export async function readAlertForm(request: Request): Promise<URLSearchParams> {
-	if (!request.headers.get("content-type")?.startsWith("multipart/form-data")) {
-		return new URLSearchParams(await request.text());
-	}
 	const form = new URLSearchParams();
-	for (const [key, value] of await request.formData()) {
-		if (typeof value === "string") form.append(key, value);
+	try {
+		if (!request.headers.get("content-type")?.startsWith("multipart/form-data")) {
+			return new URLSearchParams(await request.text());
+		}
+		for (const [key, value] of await request.formData()) {
+			if (typeof value === "string") form.append(key, value);
+		}
+	} catch {
+		// A malformed body behaves like an empty form, which every handler treats as an invalid link.
 	}
 	return form;
 }

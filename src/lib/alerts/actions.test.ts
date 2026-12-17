@@ -179,11 +179,35 @@ test("unsubscribe page form redirects 303", async () => {
 test("manage remove only touches the token's own subscriber", async () => {
 	const { deps, db } = fakeDeps();
 	const token = await signManageToken("s", secret, nowSec);
-	const form = new URLSearchParams("action=remove&alert=a&subscriberId=other");
+	const form = new URLSearchParams("action=remove&alert=3f2b8c1e-9d4a-4b7e-8a61-0c5d2e7f9a10&subscriberId=other");
 	expect(await handleManage(token, form, deps)).toEqual({ status: 303, redirect: `/alerts/manage?t=${token}&done=1` });
-	expect(db.removeAlert).toHaveBeenCalledExactlyOnceWith({ subscriberId: "s", alertId: "a" });
+	expect(db.removeAlert).toHaveBeenCalledExactlyOnceWith({ subscriberId: "s", alertId: "3f2b8c1e-9d4a-4b7e-8a61-0c5d2e7f9a10" });
 	await handleManage(token, new URLSearchParams("action=unsubscribe"), deps);
 	expect(db.unsubscribe).toHaveBeenCalledExactlyOnceWith({ subscriberId: "s", now });
+});
+
+test("a failing database gives a friendly error redirect, and bad alert ids never reach it", async () => {
+	const { deps, db } = fakeDeps();
+	db.confirm.mockRejectedValueOnce(new Error("down"));
+	expect(await handleConfirm("tok", deps)).toEqual({ status: 303, redirect: "/alerts/confirm?error=1" });
+	const token = await signManageToken("s", secret, nowSec);
+	const bad = await handleManage(token, new URLSearchParams("action=remove&alert=abc"), deps);
+	expect(bad.status).toBe(400);
+	expect(db.removeAlert).not.toHaveBeenCalled();
+	db.unsubscribe.mockRejectedValueOnce(new Error("down"));
+	expect(await handleManage(token, new URLSearchParams("action=unsubscribe"), deps))
+		.toEqual({ status: 303, redirect: `/alerts/manage?t=${token}&error=1` });
+	const unsubscribeToken = await signUnsubscribeToken("s", secret);
+	db.unsubscribe.mockRejectedValueOnce(new Error("down"));
+	expect(await handleUnsubscribe(unsubscribeToken, new URLSearchParams(), deps))
+		.toEqual({ status: 303, redirect: "/alerts/unsubscribe?error=1" });
+});
+
+test("a sign-up for a page with under 25 jobs still reaches the database", async () => {
+	const { deps, db } = fakeDeps();
+	deps.loadPages = async () => [{ kind: "state", path: "in/ohio", name: "Ohio", count: 5 }];
+	await handleSubscribe(signup, ip, deps);
+	expect(db.subscribe).toHaveBeenCalledTimes(1);
 });
 
 const routeDb = fakeDeps().db;
