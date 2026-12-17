@@ -1,3 +1,4 @@
+import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { AlertTarget, SubscriberAlert } from "@/lib/alerts/types";
 
@@ -9,6 +10,7 @@ interface RunCounts {
 	sent: number;
 	skipped: number;
 	failed: number;
+	unknown: number;
 }
 
 interface ManagedSubscriber {

@@ -13,8 +13,8 @@ vi.mock("@/lib/alerts/templates", async (orig) => {
 const monday = new Date("2026-12-14T11:00:00Z");
 const cutoff = "2026-12-10T11:00:00Z";
 const run = { runId: "run", cutoffAt: monday.toISOString(), completed: false };
-const healthy = { runId: "run", completedAt: run.cutoffAt, sent: 100, skipped: 25, failed: 0 };
-const empty = { sent: 0, skipped: 0, failed: 0, paused: false };
+const healthy = { runId: "run", completedAt: run.cutoffAt, sent: 100, skipped: 25, failed: 0, unknown: 0 };
+const empty = { sent: 0, skipped: 0, failed: 0, unknown: 0, paused: false };
 const ok = { ok: true, messageId: "msg" } as const;
 const failure = { ok: false, retryable: false, suppressed: false, error: "rejected" } as const;
 const siteUrl = "https://example.org";
@@ -116,7 +116,7 @@ describe("runDigest", () => {
 		const { deps, db, send, rows, sleep } = fakeDeps(2);
 		const log = vi.spyOn(console, "error").mockImplementation(() => {});
 		send.mockRejectedValueOnce(new Error("user0@example.org ?t=secret"));
-		expect(await runDigest(deps)).toEqual({ ...empty, sent: 1 });
+		expect(await runDigest(deps)).toEqual({ ...empty, sent: 1, unknown: 1 });
 		expect(rows.map(row => row.status)).toEqual(["sending", "sent"]);
 		expect(db.finishDelivery).toHaveBeenCalledOnce();
 		expect(db.finishDelivery).toHaveBeenCalledWith({
@@ -299,6 +299,7 @@ describe("runWatchdog", () => {
 		["an incomplete run", { ...healthy, completedAt: null }],
 		["a missing run", null],
 		["more than five failures above five percent", { ...healthy, failed: 6 }],
+		["unknown deliveries counted as failures", { ...healthy, failed: 2, unknown: 4 }],
 	] as const)("%s emails the founder", async (_, status) => {
 		const { deps, db, send } = fakeDeps();
 		db.runStatus.mockResolvedValue(status);
@@ -322,6 +323,14 @@ describe("runWatchdog", () => {
 		await runWatchdog(deps);
 		expect(send).toHaveBeenCalledOnce();
 		expect(send.mock.calls[0][0].to).toBe(deps.cfg.founderEmail);
+	});
+
+	test("a missing newest job date is treated as a stale feed", async () => {
+		const { deps, send, newestFirstSeen } = fakeDeps();
+		newestFirstSeen.mockResolvedValue(null);
+		await runWatchdog(deps);
+		expect(send).toHaveBeenCalledOnce();
+		expect(send.mock.calls[0][0].text).toContain("may be stale");
 	});
 
 	test("logs and skips when no founder address is configured", async () => {

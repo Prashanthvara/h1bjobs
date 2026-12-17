@@ -37,7 +37,7 @@ async function processDeliveries(deps: CronDeps, runId: string, start: Date, job
 	const { cfg, db } = deps;
 	const deadline = start.getTime() + RUN_BUDGET_MS;
 	const since = start.getUTCDay() === 1 ? "Thursday" : "Monday";
-	const counts = { sent: 0, skipped: 0, failed: 0 };
+	const counts = { sent: 0, skipped: 0, failed: 0, unknown: 0 };
 	let attempted = false;
 	let pending: Awaited<ReturnType<typeof db.claimDeliveries>> = [];
 	try {
@@ -91,7 +91,7 @@ async function processDeliveries(deps: CronDeps, runId: string, start: Date, job
 			attempted = true;
 			const status = await sendDigest(deps, deliveryId, message, digestTotal);
 			if (status === "queued") break;
-			if (status !== "unknown") counts[status]++;
+			counts[status]++;
 		}
 		return { ...counts, paused: true };
 	} finally {
@@ -104,7 +104,7 @@ async function processDeliveries(deps: CronDeps, runId: string, start: Date, job
 
 export async function runDigest(deps: CronDeps) {
 	const { cfg, db } = deps;
-	const empty = { sent: 0, skipped: 0, failed: 0, paused: false };
+	const empty = { sent: 0, skipped: 0, failed: 0, unknown: 0, paused: false };
 	if (!cfg.sendingEnabled) {
 		console.info("Digest skipped because sending is disabled");
 		return empty;
@@ -156,10 +156,17 @@ export async function runWatchdog(deps: CronDeps): Promise<void> {
 	const newest = await deps.newestFirstSeen();
 	const lines: string[] = [];
 	if (!run?.completedAt) lines.push(`The digest for ${runDate} has not completed.`);
-	if (run && run.failed > 5 && run.failed > (run.sent + run.failed) * 0.05) {
-		lines.push(`${run.failed} of ${run.sent + run.failed} digest deliveries failed.`);
+	if (run) {
+		// An unknown delivery may never have arrived, so it counts against the run.
+		const bad = run.failed + run.unknown;
+		const total = run.sent + bad;
+		if (bad > 5 && bad > total * 0.05) {
+			lines.push(`${bad} of ${total} digest deliveries failed or have an unknown outcome.`);
+		}
 	}
-	if (newest && now.getTime() - Date.parse(newest) > 30 * 3_600_000) {
+	if (!newest) {
+		lines.push("No job with a first-seen date was found, so the job feed may be stale.");
+	} else if (now.getTime() - Date.parse(newest) > 30 * 3_600_000) {
 		lines.push(`The newest job was first seen over 30 hours ago (${newest}).`);
 	}
 	if (!lines.length) return;

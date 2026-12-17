@@ -101,7 +101,7 @@ test("passes delivery outcomes and propagates a rejected update", async () => {
 });
 
 test("returns run counts and nullable completion time", async () => {
-	const counts = { sent: 3, skipped: 2, failed: 1 };
+	const counts = { sent: 3, skipped: 2, failed: 1, unknown: 2 };
 	const { db, rpc } = fakeDb({ completed: false, ...counts });
 	expect(await db.finishRun({ runId: "r", now })).toEqual({ completed: false, ...counts });
 	expect(rpc).toHaveBeenCalledWith("alerts_finish_run", { p_run_id: "r", p_now: iso });
