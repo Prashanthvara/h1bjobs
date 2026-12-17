@@ -346,5 +346,5 @@ test("a thrown setup error returns the same accepted response and logs a fixed s
 	const result = await guardSubscribe(async () => { throw new Error("Missing SUPABASE_URL for alice@jhu.edu"); });
 	expect(result).toEqual(accepted);
 	expect(log).toHaveBeenCalledWith("Alert signup could not be processed");
-	expect(guardSubscribe(async () => ({ status: 400, json: { ok: false } }))).resolves.toEqual({ status: 400, json: { ok: false } });
+	await expect(guardSubscribe(async () => ({ status: 400, json: { ok: false } }))).resolves.toEqual({ status: 400, json: { ok: false } });
 });
