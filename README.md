@@ -52,6 +52,8 @@ Visitors can sign up on any job page for a Monday and Thursday email of new matc
 
 | Variable | Kind | Purpose |
 |---|---|---|
+| `SUPABASE_URL` | Worker secret | Supabase project URL for the cron, queue and sign-up handlers (also needed at build time for the site) |
+| `SUPABASE_ANON_KEY` | Worker secret | Reads new jobs for digests |
 | `SUPABASE_SERVICE_ROLE_KEY` | Worker secret | Calls the alerts functions |
 | `ALERTS_TOKEN_SECRET` | Worker secret | Signs manage and unsubscribe links (`openssl rand -base64 32`) |
 | `TURNSTILE_SECRET_KEY` | Worker secret | Verifies the sign-up widget |

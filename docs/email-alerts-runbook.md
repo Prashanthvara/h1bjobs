@@ -53,6 +53,8 @@ Current state of the domain: SPF `-all`, DMARC `p=reject` with strict alignment,
 Run from the repo root. Each command prompts for the value. These are Worker secrets, not committed files.
 
 ```
+npx wrangler secret put SUPABASE_URL
+npx wrangler secret put SUPABASE_ANON_KEY
 npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npx wrangler secret put ALERTS_TOKEN_SECRET     # value: openssl rand -base64 32   (32+ random bytes)
 npx wrangler secret put TURNSTILE_SECRET_KEY
@@ -61,7 +63,7 @@ npx wrangler secret put ALERTS_REPLY_TO         # optional, you@yourdomain. Repl
 ```
 
 - Generate the token secret with `openssl rand -base64 32`. Store it in your password manager. Changing it later invalidates every manage link already emailed (manage tokens are 60 days) and every unsubscribe link ever sent, so treat it as permanent.
-- `SUPABASE_URL` and `SUPABASE_ANON_KEY` already exist for the site and are reused.
+- `SUPABASE_URL` and `SUPABASE_ANON_KEY` are also needed as Worker secrets. The site only has them at build time, and the cron and queue handlers read the Worker environment, not the build. The same values as the site's are fine. Check which secrets are already set with `npx wrangler secret list`, and only `put` the ones that are missing.
 - Build-time variables (read when `npm run build:cf` runs, so put them in `.env.local` or your shell on the machine that deploys):
 
   ```
@@ -123,6 +125,7 @@ Apply in this order, with the Supabase MCP or the SQL editor.
 
 - [ ] `npm run deploy` (builds, deploys, revalidates). `ALERTS_SENDING_ENABLED` must be unset and `NEXT_PUBLIC_ALERTS_ENABLED` unset, so the button is hidden and no mail can leave.
 - [ ] Check the hourly trigger in the dashboard, Worker, Triggers: `0 * * * *`. Check Logs for `Alerts cron start, sending enabled: false`.
+- Sign-ups made while sending is off still create pending rows and reserve daily quota. Their confirmations go out within the first hour after `ALERTS_SENDING_ENABLED=true`. Purge removes pending rows older than 7 days.
 
 ## 10. Two test cycles
 
@@ -147,8 +150,8 @@ Cycle 1, confirmation:
   ```
 
   This needs a real Turnstile token, so the easiest route is a build with `NEXT_PUBLIC_ALERTS_ENABLED=true` served locally (`npm run preview`) and the form. The reply is always `{"ok":true}`.
-- [ ] The queued confirmation is sent by the next hourly run. To force it now, trigger the scheduled handler (below).
-- [ ] In each inbox, open the message, "Show original", and check `dkim=pass`, `spf=pass`, `dmarc=pass`. Click the confirm link, press the confirm button on the page, then check you land on the manage page.
+- [ ] A normal sign-up emails the confirmation immediately. Only sign-ups that were queued (over the daily ceiling or rate limit) wait for the next hourly run. To force that now, trigger the scheduled handler (below).
+- [ ] In each inbox, open the message, "Show original", and check `dkim=pass`, `spf=pass`, `dmarc=pass`. Click the confirm link, press the confirm button on the page, then check you land on `/alerts/confirm?done=...`, the confirmation page.
 
 Cycle 2, digest:
 
@@ -243,7 +246,7 @@ Delivery states: `queued` (waiting for a run), `sending` (claimed; a claim older
 
 Run hourly, deleting:
 
-- Pending alerts older than 7 days (the confirm link has expired).
+- Pending alerts whose creation and latest confirmation email are both more than 7 days old (the confirm link has expired).
 - Never-confirmed subscribers older than 7 days with no remaining non-removed alert.
 - Unsubscribed subscribers 30 days after they unsubscribed. Their delivery rows go with them.
 - Rate-limit counters older than 2 days.
