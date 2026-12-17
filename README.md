@@ -44,6 +44,8 @@ REVALIDATE_SECRET=<same value as the Cloudflare Worker secret>
 
 The scripts read both files. If a variable is set in more than one place, your shell wins, then `.dev.vars`, then `.env.local`. Neither file is committed.
 
+Email alerts use the Cloudflare `EMAIL` binding and hourly cron (`0 * * * *`) in `wrangler.jsonc`. Digests run Mondays and Thursdays at 11:00 UTC, with a retry at 12:00 and a watchdog check at 13:00. Leave `ALERTS_SENDING_ENABLED` unset or set it to `false` in `.dev.vars` to keep local sending off.
+
 ## Commands
 
 | Command | What it does |
