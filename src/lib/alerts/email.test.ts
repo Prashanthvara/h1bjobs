@@ -33,7 +33,7 @@ test("disposable domains and their subdomains are blocked, relays are not", () =
 	expect(isDisposable("x@mailinator.com")).toBe(true);
 	expect(isDisposable("x@sub.mailinator.com")).toBe(true);
 	expect(isDisposable("x@deep.sub.MAILINATOR.com")).toBe(true);
-	expect(isDisposable("x@notmailinator.com")).toBe(false);
+	expect(isDisposable("x@mailinator.com.example.org")).toBe(false);
 	expect(isDisposable("x@privaterelay.appleid.com")).toBe(false);
 	expect(isDisposable("x@gmail.com")).toBe(false);
 });
