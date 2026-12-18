@@ -4,10 +4,14 @@
 	"main": "worker.ts",
 	"triggers": { "crons": ["0 * * * *"] },
 	"send_email": [{ "name": "EMAIL" }],
-	// Task 9: enable after the owner creates the queue and the email event subscription.
-	// "queues": {
-	// 	"consumers": [{ "queue": "h1b-email-events" }]
-	// },
+	// Bounce and complaint events from Email Sending (event subscription h1b-email-events).
+	"queues": {
+		"consumers": [{
+			"queue": "h1b-email-events",
+			"max_retries": 5,
+			"dead_letter_queue": "h1b-email-events-dlq"
+		}]
+	},
 	"compatibility_date": "2025-03-01",
 	"compatibility_flags": [
 		"nodejs_compat",
