@@ -16,7 +16,7 @@ const QUESTIONS = [
 export function SponsorshipFaq() {
     return (
         <section className="border-t border-[#E8E8E8]">
-            <div className="mx-auto grid max-w-7xl gap-x-12 gap-y-6 px-7 py-10 md:px-[150px] xl:grid-cols-[292px_minmax(0,1fr)] xl:py-[72px]">
+            <div className="mx-auto grid max-w-7xl gap-x-12 gap-y-6 px-7 py-10 md:px-10 lg:px-[150px] xl:grid-cols-[292px_minmax(0,1fr)] xl:py-[72px]">
                 <h2 className="text-[28px] font-bold leading-8 tracking-[-0.025em] text-[#0A0A0A] xl:text-4xl xl:leading-10">
                     How cap-exempt sponsorship works
                 </h2>

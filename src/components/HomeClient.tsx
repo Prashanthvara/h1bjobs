@@ -150,14 +150,14 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 						{ placeholder: "Skills", noun: "skill", width: "w-[160px]", ...bind("keyword") },
 						{ placeholder: "Department", noun: "department", width: "w-[160px]", ...bind("department") },
 					]}
-					extraFilter={(width = "w-[150px]") => (
+					extraFilter={(width) => (
 						<Select
 							value={filters.dateRange ?? "any"}
 							onValueChange={(value) =>
 								update({ dateRange: value === "any" ? undefined : (value as JobDateRange) })
 							}
 						>
-							<SelectTrigger className={cn("h-10 border-gray-200 text-sm font-medium", width)}>
+							<SelectTrigger className={cn("h-10 w-[150px] border-gray-200 text-sm font-medium", width)}>
 								<SelectValue placeholder="Date posted" />
 							</SelectTrigger>
 							<SelectContent>
@@ -179,7 +179,7 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 					onClear={hasActiveJobFilters(filters) ? () => setFilters(NO_FILTERS) : undefined}
 				/>
 
-				<div id="jobs" className="w-full max-w-7xl mx-auto px-7 md:px-[150px] pb-20 scroll-mt-4">
+				<div id="jobs" className="w-full max-w-7xl mx-auto px-7 md:px-10 lg:px-[150px] pb-20 scroll-mt-4">
 					<div className="border-b border-gray-200 mb-4"></div>
 					<JobsList jobs={rankedJobs} companies={companies} today={today} />
 				</div>
@@ -195,11 +195,11 @@ function Freshness({ jobs, today }: { jobs: Job[]; today: string }) {
 	const latest = Math.max(...jobs.map((job) => parseJobDate(job.job_posting_date)?.getTime() ?? 0));
 
 	return (
-		<div className="flex items-center gap-1.5 font-medium text-black">
+		<div className="flex flex-col gap-x-1.5 font-medium text-black sm:flex-row sm:items-center">
 			{added > 0 && (
 				<>
 					<span className="text-green-700">{added} added yesterday</span>
-					<span className="text-gray-300">·</span>
+					<span aria-hidden className="hidden text-gray-300 sm:inline">·</span>
 				</>
 			)}
 			{latest > 0 && <span className="text-gray-500">Updated {formatJobDate(new Date(latest))}</span>}

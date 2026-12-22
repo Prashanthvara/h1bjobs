@@ -18,7 +18,7 @@ interface FilterBarProps {
     stacked?: boolean;
     filters: Array<ComboboxProps & { width: string }>;
     /** Rendered after `filters`, once per layout. */
-    extraFilter?: (width?: string) => ReactNode;
+    extraFilter?: (width: string) => ReactNode;
     summary: ReactNode;
     action?: ReactNode;
     /** Omit when there is nothing to clear. */
@@ -56,7 +56,8 @@ export function FilterBar({
         <div className={cn("relative", className)}>
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input
-                className="pl-9 pr-8 h-10 border-gray-200 text-sm font-medium"
+                // 16px on phones: iOS zooms the page when a smaller field is focused.
+                className="pl-9 pr-8 h-10 border-gray-200 text-base md:text-sm font-medium"
                 placeholder={placeholder}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -70,23 +71,26 @@ export function FilterBar({
         </div>
     );
 
+    // Stacked filters share one row evenly until there is room for their own widths.
+    const shared = stacked ? "max-xl:w-0 max-xl:flex-1 max-xl:px-3" : "";
+
     const controls = (fullWidth: boolean) => (
         <>
             {filters.map(({ width, ...filter }) => (
                 <Combobox
                     key={filter.noun}
-                    className={cn("h-10 text-sm font-medium", fullWidth ? "w-full" : width)}
+                    className={cn("h-10 text-sm font-medium", fullWidth ? "w-full" : cn(width, shared))}
                     {...filter}
                 />
             ))}
-            {extraFilter?.(fullWidth ? "w-full" : undefined)}
+            {extraFilter?.(fullWidth ? "w-full" : shared)}
         </>
     );
 
     return (
         <div role="search" aria-label={`Filter ${subject}`} className="w-full">
             <div className="bg-white sticky top-[57px] z-40">
-                <div className="max-w-7xl mx-auto px-7 md:px-[150px] py-3">
+                <div className="max-w-7xl mx-auto px-7 md:px-10 lg:px-[150px] py-3">
                     <div className={cn("hidden md:flex items-center gap-2", stacked && "md:flex-wrap")}>
                         {searchBox(searchPlaceholder, stacked ? "w-full" : "flex-1 min-w-[200px]")}
                         {controls(false)}
@@ -108,8 +112,8 @@ export function FilterBar({
                 </div>
             </div>
 
-            <div className="max-w-7xl mx-auto px-7 md:px-[150px] py-3 flex flex-wrap items-center justify-end gap-2 text-sm">
-                <div className="mr-auto">{summary}</div>
+            <div className="max-w-7xl mx-auto px-7 md:px-10 lg:px-[150px] py-3 flex flex-wrap items-center justify-end gap-2 text-sm">
+                <div className="min-w-0 flex-1">{summary}</div>
                 {action}
                 {onClear && (
                     <Button

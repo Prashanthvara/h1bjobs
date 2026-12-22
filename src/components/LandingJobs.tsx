@@ -32,7 +32,7 @@ const APPLY = "h-11 w-24 xl:h-[38px] xl:w-[84px] shrink-0 rounded-lg bg-[#0A0A0A
 
 function shortDate(value: string | null) {
     const date = parseJobDate(value);
-    return date && new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date);
+    return date && new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date).replace(" ", "\u00a0");
 }
 
 function shortLocation(location: Job["location"]) {
@@ -309,16 +309,18 @@ export function LandingJobs({ page, alertPages, jobs, logos, addedThisWeek, acce
             </div>
 
             <div className="mt-4 xl:mt-5 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-[15px] leading-5">
-                <p aria-live="polite" className="mr-auto font-semibold text-[#0A0A0A]">
-                    {countLabel}
-                </p>
-                {filtered ? (
-                    <button type="button" onClick={clearAllFilters} className="font-semibold hover:underline" style={{ color: accent }}>
-                        Clear filters
-                    </button>
-                ) : (
-                    newest && <p className="text-gray-600">Newest {shortDate(newest)}</p>
-                )}
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-x-4 sm:flex-row sm:items-center sm:justify-between">
+                    <p aria-live="polite" className="font-semibold text-[#0A0A0A]">
+                        {countLabel}
+                    </p>
+                    {filtered ? (
+                        <button type="button" onClick={clearAllFilters} className="py-2 font-semibold hover:underline" style={{ color: accent }}>
+                            Clear filters
+                        </button>
+                    ) : (
+                        newest && <p className="text-gray-600">Newest {shortDate(newest)}</p>
+                    )}
+                </div>
                 <AlertButton pagePath={`/jobs/${page.path}`} resolution={alertResolution} accent={accent} onClearFilters={hasActiveFilters ? clearAllFilters : undefined} />
             </div>
 
@@ -351,19 +353,19 @@ export function LandingJobs({ page, alertPages, jobs, logos, addedThisWeek, acce
             )}
 
             {pageCount > 1 && (
-                <nav aria-label="Pages of jobs" className="mt-6 flex items-center justify-between gap-4 text-[15px]">
+                <nav aria-label="Pages of jobs" className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[15px]">
                     <ol className="flex items-center gap-1">
                         {getPageLinks(pageNumber, pageCount).map((link, index) => (
                             <li key={`${link}-${index}`}>
                                 {link === null ? (
-                                    <span aria-hidden className="flex w-6 justify-center text-gray-600">…</span>
+                                    <span aria-hidden className="flex w-5 sm:w-6 justify-center text-gray-600">…</span>
                                 ) : (
                                     <button
                                         type="button"
                                         aria-label={`Page ${link}`}
                                         aria-current={link === pageNumber ? "page" : undefined}
                                         onClick={() => goTo(link)}
-                                        className={cn("size-10 rounded-lg text-[#0A0A0A]", link === pageNumber ? "font-bold" : "font-medium hover:bg-gray-100")}
+                                        className={cn("size-9 sm:size-10 rounded-lg text-[#0A0A0A]", link === pageNumber ? "font-bold" : "font-medium hover:bg-gray-100")}
                                         style={link === pageNumber ? { backgroundColor: tint } : undefined}
                                     >
                                         {link}

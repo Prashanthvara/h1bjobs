@@ -1,4 +1,4 @@
-import { cache } from "react";
+import { Fragment, cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -131,7 +131,7 @@ export default async function LandingRoute({ params }: Props) {
 			<Header />
 			<main>
 				<div style={{ backgroundColor: tint }}>
-					<div className="mx-auto max-w-7xl px-7 pb-6 pt-[18px] md:px-[150px] xl:pb-9 xl:pt-7">
+					<div className="mx-auto max-w-7xl px-7 pb-6 pt-[18px] md:px-10 lg:px-[150px] xl:pb-9 xl:pt-7">
 						<nav aria-label="Breadcrumb" className="flex gap-2 text-sm">
 							<Link href="/" className="font-medium hover:underline" style={{ color: `color-mix(in srgb, ${accent} 85%, black)` }}>All jobs</Link>
 							<span aria-hidden>/</span>
@@ -143,10 +143,15 @@ export default async function LandingRoute({ params }: Props) {
 								<img src={company.logo_url} alt="" width={56} height={56} className="size-14 object-contain" />
 							</div>
 						)}
-						<h1 className={`${company?.logo_url ? "mt-4" : "mt-[18px] xl:mt-9"} text-balance text-5xl font-extrabold leading-none tracking-[-0.04em] xl:text-[76px] xl:leading-[78px]`}>
+						<h1 className={`${company?.logo_url ? "mt-4" : "mt-[18px] xl:mt-9"} text-balance text-[42px] min-[375px]:text-5xl font-extrabold leading-none tracking-[-0.04em] xl:text-[76px] xl:leading-[78px]`}>
 							{heading}
 						</h1>
-						<p className="mt-2.5 max-w-[640px] text-[17px] leading-[25px] xl:mt-3.5 xl:text-xl xl:leading-[30px]">{intro}</p>
+						<p className="mt-2.5 max-w-[640px] text-[17px] leading-[25px] xl:mt-3.5 xl:text-xl xl:leading-[30px]">
+							{/* Keeps "H-1B" from splitting at its hyphen. */}
+							{intro.split("H-1B").map((part, index) => (
+								<Fragment key={index}>{index > 0 && <span className="whitespace-nowrap">H-1B</span>}{part}</Fragment>
+							))}
+						</p>
 						<dl className="mt-[18px] flex flex-wrap gap-x-8 gap-y-3 xl:mt-9 xl:gap-x-12">
 							{figures.map(({ value, label, detail }) => (
 								<div key={label} className="flex flex-col-reverse xl:flex-row-reverse xl:items-baseline xl:gap-2">
@@ -158,7 +163,7 @@ export default async function LandingRoute({ params }: Props) {
 					</div>
 				</div>
 
-				<div className="mx-auto grid max-w-7xl gap-12 px-7 pb-12 pt-4 md:px-[150px] xl:grid-cols-[minmax(0,1fr)_292px] xl:pb-[88px] xl:pt-8">
+				<div className="mx-auto grid max-w-7xl gap-12 px-7 pb-12 pt-4 md:px-10 lg:px-[150px] xl:grid-cols-[minmax(0,1fr)_292px] xl:pb-[88px] xl:pt-8">
 					<LandingJobs
 						page={page}
 						alertPages={alertPages}

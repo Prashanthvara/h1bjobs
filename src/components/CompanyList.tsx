@@ -58,7 +58,7 @@ function Logo({ company, size, className, imageClass, iconClass }: LogoProps) {
     return (
         <div className={cn("shrink-0 bg-gray-50 border border-gray-100 flex overflow-hidden", className)}>
             {company.logo_url ? (
-                <Image src={company.logo_url} alt={alt} width={size} height={size} className={cn("object-contain", imageClass)} />
+                <Image src={company.logo_url} alt={alt} width={size} height={size} unoptimized className={cn("object-contain", imageClass)} />
             ) : (
                 <Building2 className={cn("text-gray-400", iconClass)} role="img" aria-label={alt} />
             )}
@@ -82,8 +82,8 @@ function MobileSummary({ company, jobCount }: CardProps) {
                     imageClass="p-1.5"
                     iconClass="h-5 w-5"
                 />
-                <div className="flex flex-col min-w-0 justify-center h-12">
-                    <h4 className="font-bold text-base text-gray-900 truncate leading-tight">{company.name}</h4>
+                <div className="flex flex-col min-w-0 justify-center min-h-12">
+                    <h4 className="font-bold text-base text-gray-900 leading-tight">{company.name}</h4>
                     <div className="flex items-center gap-1 text-xs text-gray-500 mt-1">
                         <MapPin className="h-3 w-3 shrink-0" />
                         <span className="truncate">{company.location}</span>
@@ -91,15 +91,14 @@ function MobileSummary({ company, jobCount }: CardProps) {
                 </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pb-1 -mx-4 px-4">
-                <div className="flex items-center gap-3 shrink-0">
-                    {SOCIALS.map(({ field, Icon, hover }) => (
-                        <ExternalLink key={field} href={company[field]} className={cn("text-gray-400", hover)}>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="-ml-2.5 flex items-center shrink-0">
+                    {SOCIALS.map(({ field, label, Icon, hover }) => (
+                        <ExternalLink key={field} href={company[field]} className={cn("p-2.5 text-gray-500", hover)} aria-label={label}>
                             <Icon className="h-4 w-4" />
                         </ExternalLink>
                     ))}
                 </div>
-                <div className="w-px h-4 bg-gray-200 shrink-0"></div>
                 <div className="flex flex-wrap gap-1.5">
                     {trimmedParts(company.tags, ",").map((tag) => (
                         <Badge variant="secondary" key={tag} className="text-xs px-2 py-0.5 font-normal bg-gray-100 text-gray-600 hover:bg-gray-200 border-0">
@@ -111,13 +110,13 @@ function MobileSummary({ company, jobCount }: CardProps) {
 
             <CompanyJobCount count={jobCount} className="text-[13px]" />
 
-            <div className="flex items-center justify-between mt-1 gap-4">
-                <div className={cn(APPROVALS, "px-2.5 text-xs shrink-0")}>
+            <div className="flex items-center justify-between mt-1 gap-2">
+                <div className={cn(APPROVALS, "px-2 min-[375px]:px-2.5 text-[11px] min-[375px]:text-xs shrink-0")}>
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>{company.h1b_approvals} Approvals ({company.approvals_year})</span>
                 </div>
                 <ExternalLink href={company.careers_url}>
-                    <Button size="sm" className="h-8 px-4 text-xs font-semibold shadow-sm">Apply</Button>
+                    <Button size="sm" className="h-10 px-3 min-[375px]:px-5 text-sm font-semibold shadow-sm">Apply</Button>
                 </ExternalLink>
             </div>
         </div>
@@ -135,9 +134,9 @@ function DesktopSummary({ company, jobCount }: CardProps) {
                 <h4 className="font-bold text-lg text-gray-900 m-0 md:col-start-2 md:row-start-1 md:self-center">{company.name}</h4>
                 <div className="flex items-center gap-2 text-sm text-gray-600 md:col-start-2 md:row-start-2 md:self-center">
                     <MapPin className="h-4 w-4" />
-                    <span>{company.location}</span>
-                    <span className="text-gray-400 mx-1">|</span>
-                    <div className="flex items-center gap-2">
+                    <span className="whitespace-nowrap">{company.location}</span>
+                    <span className="hidden text-gray-400 mx-1 lg:inline">|</span>
+                    <div className="flex items-center lg:gap-2">
                         {SOCIALS.filter(({ field }) => safeHref(company[field])).map(({ field, name, tooltip, label, Icon, hover, focus }) => (
                             <Tooltip key={field}>
                                 <TooltipTrigger asChild>
@@ -248,17 +247,17 @@ function Details({ company }: { company: Company }) {
 
 export function CompanyList({ companies, jobCounts }: { companies: Company[]; jobCounts: CompanyJobCounts }) {
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-8 md:gap-6">
             {companies.map((company) => (
                 <Accordion key={company.id} type="single" collapsible className="w-full">
                     <AccordionItem value={company.id} className="border-none">
                         <Card className="hover:shadow-md transition-all border-gray-100 overflow-visible relative group">
-                            <CardContent className="p-4 md:p-6">
+                            <CardContent className="p-4 pb-8 md:p-6 md:pb-7">
                                 <MobileSummary company={company} jobCount={jobCounts[company.id]} />
                                 <DesktopSummary company={company} jobCount={jobCounts[company.id]} />
                             </CardContent>
                             <div className="absolute left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2 z-10">
-                                <AccordionTrigger className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 py-1.5 px-4 hover:no-underline bg-white border border-gray-200 rounded-full shadow-sm">
+                                <AccordionTrigger className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 py-2.5 md:py-1.5 px-4 hover:no-underline bg-white border border-gray-200 rounded-full shadow-sm">
                                     <span>Read More</span>
                                 </AccordionTrigger>
                             </div>

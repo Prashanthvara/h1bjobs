@@ -118,6 +118,8 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 		"mt-4 min-h-11 w-full rounded-lg px-4 text-sm font-semibold text-white transition-opacity disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2",
 		neutral && "bg-[#0A0A0A] dark:bg-white dark:text-[#0A0A0A]"
 	);
+	// light-dark() follows the popup, which turns dark with the visitor's system theme.
+	const linkStyle = neutral ? undefined : { colorScheme: "light dark", color: `light-dark(${accent}, color-mix(in srgb, ${accent} 45%, white))` };
 	const linkClass = cn(
 		"min-h-11 inline-flex items-center font-medium underline underline-offset-2",
 		neutral && "dark:text-zinc-100"
@@ -347,7 +349,7 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 						setStatus("idle");
 					}}
 					className={cn("mt-1 text-xs", linkClass)}
-					style={{ color: neutral ? undefined : accent }}
+					style={linkStyle}
 				>
 					Choose a different alert
 				</button>
@@ -386,7 +388,7 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 						type="button"
 						disabled={sending}
 						className={cn("mt-1 break-all text-left text-sm", linkClass)}
-						style={{ color: neutral ? undefined : accent }}
+						style={linkStyle}
 						onClick={() => {
 							setEmail(suggestion);
 							setStatus("idle");
@@ -489,7 +491,7 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 						<button
 							type="button"
 							className={cn("text-sm", linkClass)}
-							style={{ color: neutral ? undefined : accent }}
+							style={linkStyle}
 							onClick={() => {
 								setStatus("idle");
 								setCooldown(0);
@@ -504,7 +506,7 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 						<button
 							type="button"
 							className={cn("text-sm", linkClass)}
-							style={{ color: neutral ? undefined : accent }}
+							style={linkStyle}
 							onClick={onClose}
 						>
 							Back to matching jobs

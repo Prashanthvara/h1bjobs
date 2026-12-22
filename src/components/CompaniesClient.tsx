@@ -45,7 +45,7 @@ export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) 
 		<>
 			<FilterBar
 				subject="companies"
-				searchPlaceholder="Search by name or role..."
+				searchPlaceholder="Name or role"
 				searchQuery={searchQuery}
 				onSearchChange={setSearchQuery}
 				filters={[
@@ -64,7 +64,7 @@ export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) 
 				}
 			/>
 
-			<div className="w-full max-w-7xl mx-auto px-7 md:px-[150px] pb-20 scroll-mt-4">
+			<div className="w-full max-w-7xl mx-auto px-7 md:px-10 lg:px-[150px] pb-20 scroll-mt-4">
 				<div className="border-b border-gray-200 mb-4"></div>
 				<div className="w-full flex flex-col gap-6">
 					<h2 className="font-bold text-xl">All cap-exempt employers</h2>

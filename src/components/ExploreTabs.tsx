@@ -16,13 +16,13 @@ interface ExploreTabsProps {
 }
 
 const TAB_BASE =
-	"flex-1 md:flex-none px-4 py-2 text-sm font-bold rounded-full transition-colors inline-flex items-center justify-center";
+	"flex-auto md:flex-none px-3 md:px-4 py-2.5 md:py-2 whitespace-nowrap text-sm font-bold rounded-full transition-colors inline-flex items-center justify-center";
 
 /** Links rather than buttons, so search engines can find /companies. */
 export function ExploreTabs({ active, jobCount, companyCount }: ExploreTabsProps) {
 	const tabs = [
-		{ key: "jobs" as const, href: "/", label: "Explore Jobs", count: jobCount },
-		{ key: "companies" as const, href: "/companies", label: "Explore Companies", count: companyCount },
+		{ key: "jobs" as const, href: "/", label: "Jobs", count: jobCount },
+		{ key: "companies" as const, href: "/companies", label: "Companies", count: companyCount },
 	];
 
 	return (
@@ -42,6 +42,8 @@ export function ExploreTabs({ active, jobCount, companyCount }: ExploreTabsProps
 						onClick={isActive ? (event) => event.preventDefault() : undefined}
 						className={`${TAB_BASE} ${isActive ? "bg-black text-white shadow-sm" : "text-black hover:text-black"}`}
 					>
+						{/* Narrow phones have no room for the first word. */}
+						<span className="hidden min-[390px]:inline">Explore&nbsp;</span>
 						{tab.label}
 						{tab.count !== null && (
 							<span className={`ml-2 text-xs ${isActive ? "text-white/70" : "text-gray-400"}`}>

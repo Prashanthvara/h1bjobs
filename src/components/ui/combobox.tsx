@@ -117,7 +117,7 @@ export function Combobox({
                 </Button>
             </PopoverTrigger>
             <PopoverContent
-                className={cn("w-[--radix-popover-trigger-width] min-w-[200px] p-0", multiple && "max-w-[300px]")}
+                className={cn("w-(--radix-popover-trigger-width) min-w-[200px] p-0", multiple && "md:w-[300px]")}
                 align="start"
             >
                 <Command

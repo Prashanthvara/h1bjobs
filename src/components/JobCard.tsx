@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import { ExternalLink } from "@/components/ExternalLink";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,9 +14,9 @@ import { cn } from "@/lib/utils";
 
 const MAX_KEYWORDS = 5;
 
-const TITLE = "font-semibold text-lg text-black leading-snug";
+const TITLE = "min-w-0 font-semibold text-lg text-black leading-snug wrap-anywhere";
 const LOGO = "h-9 w-9 md:h-13 md:w-13 lg:h-15 lg:w-15 rounded-lg flex items-center justify-center";
-const TAG = "text-xs font-medium border-0 py-1 px-2.5";
+const TAG = "text-xs font-medium border-0 py-1 px-2.5 max-w-full shrink whitespace-normal wrap-anywhere";
 const APPLY = "h-9 px-6 text-sm font-bold shadow-sm w-full md:w-auto text-white rounded-lg";
 
 interface CardShellProps {
@@ -38,16 +38,18 @@ function CardShell({ className, corner, logo, title, meta, tags, apply }: CardSh
                 <div className="flex items-start md:items-center gap-3 md:gap-4">
                     <div className="shrink-0">{logo}</div>
                     <div className="flex-1 min-w-0">
-                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+                        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                             <div className="min-w-0">
                                 {title}
-                                <div className="text-sm text-black mt-1.5 flex flex-wrap items-center gap-1.5">
-                                    {meta.map((entry, index) => (
-                                        <Fragment key={index}>
-                                            {index > 0 && <span className="text-gray-300">·</span>}
-                                            {entry}
-                                        </Fragment>
-                                    ))}
+                                {/* Every entry has a dot before it; the ones that start a line are clipped off. */}
+                                <div className="text-sm text-black mt-1.5 overflow-hidden">
+                                    <div className="-ml-4 flex flex-wrap items-center gap-y-1.5">
+                                        {meta.map((entry, index) => (
+                                            <span key={index} className="relative pl-4 before:absolute before:left-1.5 before:text-gray-400 before:content-['·']">
+                                                {entry}
+                                            </span>
+                                        ))}
+                                    </div>
                                 </div>
                                 {tags && <div className="mt-3 flex flex-wrap gap-1.5">{tags}</div>}
                             </div>
@@ -63,7 +65,7 @@ function CardShell({ className, corner, logo, title, meta, tags, apply }: CardSh
 function Logo({ src, org, className }: { src: string; org: string | null; className: string }) {
     return (
         <div className={cn(LOGO, "border bg-white overflow-hidden", className)}>
-            <Image src={src} alt={`${org} logo`} width={52} height={52} className="object-contain p-1" />
+            <Image src={src} alt={`${org} logo`} width={52} height={52} unoptimized className="object-contain p-1" />
         </div>
     );
 }

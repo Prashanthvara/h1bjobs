@@ -50,7 +50,7 @@ function Column({ title, pages, startOpen }: { title: string; pages: LandingPage
 export function BrowseJobs({ title, pages }: { title: string; pages: LandingPage[] }) {
     return (
         <section className="w-full border-t border-[#E8E8E8]">
-            <div className="mx-auto max-w-7xl px-7 pb-12 pt-10 md:px-[150px] xl:pb-[88px] xl:pt-[72px]">
+            <div className="mx-auto max-w-7xl px-7 pb-12 pt-10 md:px-10 lg:px-[150px] xl:pb-[88px] xl:pt-[72px]">
                 <h2 className="text-[28px] font-bold leading-8 tracking-[-0.025em] text-[#0A0A0A] xl:text-4xl xl:leading-10">{title}</h2>
                 <div className="mt-5 grid gap-x-12 lg:mt-8 lg:grid-cols-3">
                     {COLUMNS.map(({ kind, title: columnTitle }) => (
