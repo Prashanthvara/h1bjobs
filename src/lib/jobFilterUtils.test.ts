@@ -9,7 +9,6 @@ import {
 	getOrgOptions,
 	isNewJob,
 	jobMatchesField,
-	jobMatchesState,
 	parseLandingStateParam,
 	searchJobs,
 } from "./jobFilterUtils";
@@ -98,10 +97,9 @@ describe("filters", () => {
 		expect(stateNameForCode("fl")).toBe("Florida");
 		expect(stateNameForCode("constructor")).toBeNull();
 		expect(stateCodeForName("Florida")).toBe("FL");
-		expect(jobMatchesState("Gainesville, FL", "FL")).toBe(true);
-		expect(jobMatchesState(["Remote - US", "Remote - FL"], "FL")).toBe(true);
-		expect(jobMatchesState(null, "FL")).toBe(false);
-		expect(jobMatchesState("Gainesville, FL", "XX")).toBe(false);
+		const inFlorida = [job({ location: "Gainesville, FL" }), job({ location: ["Remote - US", "Remote - FL"] })];
+		expect(filterJobs([...inFlorida, job({ location: null })], { ...none, locations: ["state:FL"] })).toEqual(inFlorida);
+		expect(filterJobs(inFlorida, { ...none, locations: ["state:XX"] })).toEqual([]);
 		expect(splitList(["Research", null as unknown as string, "  "])).toEqual(["Research"]);
 	});
 

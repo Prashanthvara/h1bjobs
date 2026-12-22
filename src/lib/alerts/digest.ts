@@ -6,19 +6,13 @@ import { DEFAULT_RANKING_WEIGHTS, rankJobs, type RankJobsOptions } from "@/lib/j
 import { normalizeOrgName } from "@/lib/orgName";
 import { safeHref } from "@/lib/safeHref";
 
-export interface DigestExclusionCounts {
+interface DigestExclusionCounts {
 	invalid_timestamp: number;
 	invalid_url: number;
 	missing_title: number;
 	duplicate_id: number;
 	duplicate_posting: number;
 }
-
-export interface DigestReport {
-	digest: Digest;
-	excluded: DigestExclusionCounts;
-}
-
 
 interface NormalizedCandidate {
 	job: DigestJob;
@@ -251,10 +245,6 @@ function rankingOptionsForKind(kind: string): Pick<RankJobsOptions<DigestJob>, "
 	};
 }
 
-export function buildDigestReport(alerts: SubscriberAlert[], jobs: DigestJob[], siteUrl: string): DigestReport {
-	return selectDigest(alerts, prepareCandidates(jobs), siteUrl);
-}
-
 // A run shares one frozen job window. Cache only matched content, never personal links.
 export function createDigestBuilder(jobs: DigestJob[], siteUrl: string) {
 	const prepared = prepareCandidates(jobs);
@@ -265,14 +255,14 @@ export function createDigestBuilder(jobs: DigestJob[], siteUrl: string) {
 			const key = JSON.stringify(alerts);
 			const hit = cache.get(key);
 			if (hit) return hit;
-			const { digest } = selectDigest(alerts, prepared, siteUrl);
+			const digest = selectDigest(alerts, prepared.candidates, siteUrl);
 			if (cache.size < 256) cache.set(key, digest);
 			return digest;
 		},
 	};
 }
 
-function selectDigest(alerts: SubscriberAlert[], { candidates, excluded }: ReturnType<typeof prepareCandidates>, siteUrl: string): DigestReport {
+function selectDigest(alerts: SubscriberAlert[], candidates: NormalizedCandidate[], siteUrl: string): Digest {
 	const orderedAlerts = normalizeAlerts(alerts);
 	const claimed = new Set<string>();
 	const groups: { alert: SubscriberAlert; section: DigestSection; matches: DigestJob[] }[] = [];
@@ -301,7 +291,7 @@ function selectDigest(alerts: SubscriberAlert[], { candidates, excluded }: Retur
 	}
 
 	if (!groups.length) {
-		return { digest: { sections: [], total: 0, shown: 0 }, excluded };
+		return { sections: [], total: 0, shown: 0 };
 	}
 
 	if (groups.length > 1) {
@@ -334,14 +324,7 @@ function selectDigest(alerts: SubscriberAlert[], { candidates, excluded }: Retur
 		if (!placedInRound) break;
 	}
 
-	return {
-		digest: { sections: rankedGroups.map(({ section }) => section), total, shown },
-		excluded,
-	};
-}
-
-export function buildDigest(alerts: SubscriberAlert[], jobs: DigestJob[], siteUrl: string): Digest {
-	return buildDigestReport(alerts, jobs, siteUrl).digest;
+	return { sections: rankedGroups.map(({ section }) => section), total, shown };
 }
 
 function shorten(text: string, limit: number): string {

@@ -136,12 +136,6 @@ export function jobMatchesField(department: Job["department"], field: string): b
 	return splitList(department).some((item) => normalizeOrgName(item) === target);
 }
 
-export function jobMatchesState(location: Job["location"], stateCode: string): boolean {
-	const target = stateNameForCode(stateCode) ? stateCode.trim().toUpperCase() : null;
-	if (!target) return false;
-	return normalizeJobLocations(location).some((item) => parseStateCode(item) === target);
-}
-
 function matchesLocation(location: string, selected: string): boolean {
 	const value = selected.slice(selected.indexOf(":") + 1);
 	if (selected.startsWith("state:")) {

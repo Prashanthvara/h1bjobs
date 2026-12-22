@@ -37,11 +37,6 @@ export function stateCodeForSlug(slug: string): string | null {
 	return STATE_SLUG_TO_CODE.get(slug) ?? null;
 }
 
-export function stateNameForSlug(slug: string): string | null {
-	const code = stateCodeForSlug(slug);
-	return code ? STATE_NAMES[code] : null;
-}
-
 export function stateSlug(code: string): string | null {
 	const name = stateNameForCode(code);
 	return name ? slugForName(name) : null;

@@ -9,7 +9,6 @@ import {
 	MIN_LISTED_JOBS,
 	slugForName,
 	stateCodeForSlug,
-	stateNameForSlug,
 	stateSlug,
 } from "./landingPages";
 
@@ -82,5 +81,4 @@ it("maps state codes, names, and slugs consistently", () => {
 	expect(stateCodeForSlug("florida")).toBe("FL");
 	expect(stateCodeForSlug("new-york")).toBe("NY");
 	expect(stateCodeForSlug("mars")).toBeNull();
-	expect(stateNameForSlug("florida")).toBe("Florida");
 });

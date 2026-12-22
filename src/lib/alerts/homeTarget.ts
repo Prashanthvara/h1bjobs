@@ -287,12 +287,3 @@ export function resolveLandingAlert(
 
 	return resolveHomeAlert(merged, pages, options);
 }
-
-/**
- * Returns the exact alert target for `filters`, or `null` if saving would require broadening
- * or an explicit user choice.
- */
-export function homeAlertTarget(filters: HomeFilters, pages: LandingPage[]): AlertTarget | null {
-	const resolved = resolveHomeAlert(filters, pages);
-	return resolved.status === "exact" ? resolved.target : null;
-}

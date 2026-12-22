@@ -6,7 +6,7 @@ export interface EmailBinding {
 	send(message: unknown): Promise<unknown>;
 }
 
-const FROM = { email: "alerts@h1bcapexemptjobs.com", name: "H1B Cap-Exempt Jobs" };
+export const FROM = { email: "alerts@h1bcapexemptjobs.com", name: "H1B Cap-Exempt Jobs" };
 const API_HEADERS = new Set(["from", "to", "cc", "bcc", "subject", "reply-to"]);
 // E_INTERNAL_SERVER_ERROR is not retryable: the hand-off may have succeeded, and a resend could duplicate.
 const RETRYABLE = new Set([

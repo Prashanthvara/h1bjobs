@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AlertButton } from "@/components/alerts/AlertButton";
-import { homeAlertTarget, pageAlertTarget, resolveHomeAlert, resolveLandingAlert } from "@/lib/alerts/homeTarget";
+import { pageAlertTarget, resolveHomeAlert, resolveLandingAlert } from "@/lib/alerts/homeTarget";
 import { resolveTarget } from "@/lib/alerts/target";
 import type { LandingPage } from "@/lib/landingPages";
 
@@ -26,7 +26,6 @@ describe("resolveHomeAlert", () => {
 			status: "exact",
 			target: all,
 		});
-		expect(homeAlertTarget({ locations: [], search: "" }, pages)).toEqual(all);
 	});
 
 	it("targets a single department, state (even <25 jobs), or employer across spellings", () => {
@@ -49,11 +48,6 @@ describe("resolveHomeAlert", () => {
 		expect(res).toEqual({
 			status: "exact",
 			target: { kind: "field_state", value: "research/florida", label: "research jobs in Florida" },
-		});
-		expect(homeAlertTarget({ department: "Research", locations: ["state:FL"] }, pages)).toEqual({
-			kind: "field_state",
-			value: "research/florida",
-			label: "research jobs in Florida",
 		});
 	});
 
@@ -79,7 +73,6 @@ describe("resolveHomeAlert", () => {
 			expect(withSearch.unsupported).toEqual(['search "lab"']);
 			expect(withSearch.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(["field:research"]);
 		}
-		expect(homeAlertTarget({ department: "Research", search: "lab" }, pages)).toBeNull();
 	});
 
 	it("offers individual states for multi-state selection and never all jobs", () => {
@@ -88,7 +81,6 @@ describe("resolveHomeAlert", () => {
 		if (res.status === "choose") {
 			expect(res.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(["state:ohio", "state:new-york"]);
 		}
-		expect(homeAlertTarget({ locations: ["state:OH", "state:NY"] }, pages)).toBeNull();
 	});
 
 	it("offers the containing state for an unsupported city filter and field_state when paired with a field", () => {
@@ -134,7 +126,6 @@ describe("resolveHomeAlert", () => {
 		const res = resolveHomeAlert(filters, pages);
 		expect(res.status).toBe("unsupported");
 		if (res.status === "unsupported") expect(res.alternatives).toEqual([]);
-		expect(homeAlertTarget(filters, pages)).toBeNull();
 	});
 });
 
@@ -171,7 +162,7 @@ describe("AlertButton launch gate", () => {
 		vi.stubEnv("NODE_ENV", mode);
 		vi.stubEnv("NEXT_PUBLIC_ALERTS_ENABLED", enabled);
 		vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", key);
-		const html = renderToStaticMarkup(createElement(AlertButton, { ...all, accent: "#0A0A0A" }));
+		const html = renderToStaticMarkup(createElement(AlertButton, { resolution: { status: "exact", target: all }, accent: "#0A0A0A" }));
 		if (visible) expect(html).toContain("Get free alerts");
 		else expect(html).toBe("");
 		expect(html).not.toContain("challenges.cloudflare.com");

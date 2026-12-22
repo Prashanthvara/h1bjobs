@@ -1,8 +1,7 @@
 import { expect, test } from "vitest";
 import {
 	actionableUrl,
-	buildDigest,
-	buildDigestReport,
+	createDigestBuilder,
 	microseconds,
 	preheaderFor,
 	subjectFor,
@@ -16,6 +15,8 @@ const allJobs: SubscriberAlert = { kind: "all", value: "", label: "jobs", last_c
 const research: SubscriberAlert = { kind: "field", value: "research", label: "research jobs", last_cutoff_at };
 const ohio: SubscriberAlert = { kind: "state", value: "ohio", label: "jobs in Ohio", last_cutoff_at };
 const jhu: SubscriberAlert = { kind: "employer", value: "jhu", label: "jobs at JHU", last_cutoff_at };
+
+const buildDigest = (alerts: SubscriberAlert[], jobs: DigestJob[], siteUrl: string) => createDigestBuilder(jobs, siteUrl).build(alerts);
 
 type TestJob = DigestJob & { job_posting_date?: string | null };
 
@@ -200,7 +201,7 @@ test("preserves Postgres microseconds at the cutoff and handles space/+00 timest
 
 test("filters unactionable URLs, placeholder titles, invalid timestamps, and counts exclusions", () => {
 	const valid = job("ok");
-	const report = buildDigestReport([research], [
+	const report = createDigestBuilder([
 		valid,
 		job("rel", { url: "/relative/path" }),
 		job("js", { url: "javascript:alert(1)" }),
@@ -213,8 +214,9 @@ test("filters unactionable URLs, placeholder titles, invalid timestamps, and cou
 		job("bad-time", { first_seen_at: "invalid" }),
 	], site);
 
-	expect(report.digest).toMatchObject({ total: 1, shown: 1 });
-	expect(report.digest.sections[0].jobs).toEqual([valid]);
+	const digest = report.build([research]);
+	expect(digest).toMatchObject({ total: 1, shown: 1 });
+	expect(digest.sections[0].jobs).toEqual([valid]);
 	expect(report.excluded).toEqual({
 		invalid_timestamp: 1,
 		invalid_url: 5,
@@ -234,14 +236,15 @@ test("deduplicates duplicate job_ids and identical postings while keeping distin
 	const repostB = job("p2", { org: "The Yale", job_title: "Data Scientist", url: sharedUrl + "#apply", first_seen_at: "2026-12-15T11:00:00Z" });
 	const distinctRole = job("p3", { org: "Yale", job_title: "Lab Manager", url: sharedUrl, first_seen_at: "2026-12-15T11:00:00Z" });
 
-	const r1 = buildDigestReport([research], [olderCopy, newerCopy, repostA, repostB, distinctRole], site);
-	const r2 = buildDigestReport([research], [distinctRole, repostB, newerCopy, olderCopy, repostA], site);
+	const report = createDigestBuilder([olderCopy, newerCopy, repostA, repostB, distinctRole], site);
+	const d1 = report.build([research]);
+	const d2 = buildDigest([research], [distinctRole, repostB, newerCopy, olderCopy, repostA], site);
 
-	expect(r1.excluded).toMatchObject({ duplicate_id: 1, duplicate_posting: 1 });
-	expect(r1.digest.total).toBe(3);
-	expect(r1.digest.sections[0].jobs.map((j) => j.job_id)).toEqual(r2.digest.sections[0].jobs.map((j) => j.job_id));
-	expect(r1.digest.sections[0].jobs.map((j) => j.job_id)).toContain("p2");
-	expect(r1.digest.sections[0].jobs.map((j) => j.job_id)).toContain("p3");
+	expect(report.excluded).toMatchObject({ duplicate_id: 1, duplicate_posting: 1 });
+	expect(d1.total).toBe(3);
+	expect(d1.sections[0].jobs.map((j) => j.job_id)).toEqual(d2.sections[0].jobs.map((j) => j.job_id));
+	expect(d1.sections[0].jobs.map((j) => j.job_id)).toContain("p2");
+	expect(d1.sections[0].jobs.map((j) => j.job_id)).toContain("p3");
 });
 
 test("no matching jobs gives total 0 and no sections", () => {

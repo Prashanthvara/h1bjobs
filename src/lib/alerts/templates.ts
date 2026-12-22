@@ -1,8 +1,8 @@
+import { FROM } from "@/lib/alerts/sendEmail";
 import { actionableUrl, countPhrase, meaningfulTitle, preheaderFor, subjectFor } from "@/lib/alerts/digest";
 import type { Digest, DigestJob, DigestSection, EmailMessage } from "@/lib/alerts/types";
 import { normalizeJobLocations } from "@/lib/jobFilterUtils";
 
-export const FROM = { address: "alerts@h1bcapexemptjobs.com", name: "H1B Cap-Exempt Jobs" };
 export const POSTAL_ADDRESS = "70 N Gould St, Sheridan, WY 82801";
 
 const DOMAIN = "h1bcapexemptjobs.com";
@@ -236,7 +236,6 @@ export function digestEmail({
 	to: string;
 	digest: Digest;
 	date: Date;
-	since?: "Monday" | "Thursday";
 	labels: string[];
 	manageUrl: string;
 	unsubscribePageUrl: string;

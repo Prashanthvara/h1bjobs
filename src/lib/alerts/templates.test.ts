@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { confirmationEmail, digestEmail, escapeHtml, founderEmail, FROM, POSTAL_ADDRESS } from "@/lib/alerts/templates";
+import { confirmationEmail, digestEmail, escapeHtml, founderEmail, POSTAL_ADDRESS } from "@/lib/alerts/templates";
 import type { Digest, DigestJob } from "@/lib/alerts/types";
 
 const site = "https://h1bcapexemptjobs.com";
@@ -12,7 +12,7 @@ const oneClickUrl = site + "/api/alerts/unsubscribe?t=u.token";
 const date = new Date("2026-12-21T11:00:00Z");
 // "H-1B" is wrapped to stay on one line. Ignore that when checking copy.
 const plain = (html: string) => html.replaceAll('<span style="white-space:nowrap">H-1B</span>', "H-1B");
-const options = { to, date, since: "Monday" as const, labels: [label], manageUrl, unsubscribePageUrl, oneClickUrl };
+const options = { to, date, labels: [label], manageUrl, unsubscribePageUrl, oneClickUrl };
 
 function digest(fields: Partial<DigestJob> = {}): Digest {
 	const job: DigestJob = {
@@ -36,7 +36,6 @@ test("digest html escapes scraped text", () => {
 });
 
 test("digest carries the approved copy, links and RFC 8058 headers", () => {
-	expect(FROM).toEqual({ name: "H1B Cap-Exempt Jobs", address: "alerts@h1bcapexemptjobs.com" });
 	expect(POSTAL_ADDRESS).toBe("70 N Gould St, Sheridan, WY 82801");
 	const data = digest({ h1b_approvals: 1293, job_posting_date: "2026-12-18" });
 	data.total = data.sections[0].total = 88;

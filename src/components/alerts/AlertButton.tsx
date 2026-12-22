@@ -15,14 +15,12 @@ import { cn } from "@/lib/utils";
 
 export const RESEND_COOLDOWN_SECONDS = 60;
 
-type AlertButtonProps = {
+interface AlertButtonProps {
 	pagePath?: string;
 	accent: string;
 	onClearFilters?: () => void;
-} & (
-	| { resolution: AlertResolution; kind?: never; value?: never; label?: never }
-	| (AlertTarget & { resolution?: never })
-);
+	resolution: AlertResolution;
+}
 
 type Status =
 	| "idle"
@@ -50,14 +48,6 @@ function alternativeLabel(alternative: AlertAlternative): string {
 
 export function isSchoolEmail(email: string): boolean {
 	return /\.edu$/i.test(email.trim());
-}
-
-function normalizeResolution(props: AlertButtonProps): AlertResolution {
-	if (props.resolution) return props.resolution;
-	return {
-		status: "exact",
-		target: { kind: props.kind, value: props.value, label: props.label },
-	};
 }
 
 function isNeutralAccent(accent: string): boolean {
@@ -540,15 +530,13 @@ function subscribeToWidth(onChange: () => void) {
 	return () => media.removeEventListener("change", onChange);
 }
 
-function AlertControl(props: AlertButtonProps) {
+function AlertControl({ accent, onClearFilters, resolution }: AlertButtonProps) {
 	const mobile = useSyncExternalStore(subscribeToWidth, () => window.matchMedia(mobileQuery).matches, () => false);
 	const dialog = useRef<HTMLDialogElement>(null);
 	const trigger = useRef<HTMLButtonElement>(null);
 	const [sheetOpen, setSheetOpen] = useState(false);
 	const [popoverOpen, setPopoverOpen] = useState(false);
 
-	const resolution = normalizeResolution(props);
-	const { accent, onClearFilters } = props;
 	const neutral = isNeutralAccent(accent);
 	const title = resolution.status === "exact"
 		? targetHeading(resolution.target)
