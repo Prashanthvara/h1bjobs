@@ -30,6 +30,7 @@ const MAX_SHOT_HEIGHT = 12_000;
 
 // Pages the sitemap leaves out, with the status each should answer with.
 const EXTRA_PAGES = { "/privacy": 200, "/jobs/nope": 404, "/alerts/manage": 200, "/alerts/confirm": 200, "/alerts/unsubscribe": 200 };
+export const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const BLOCKED = ["*/api/alerts/*", "*challenges.cloudflare.com*", "*cloudflareinsights*"];
 const TABS = 5;
 const EXAMPLES_PER_RULE = 10;
@@ -127,7 +128,7 @@ export function judgeTitles(titles) {
 // ---- What runs in the page ----
 
 // Sent to the browser as source, so it can't use anything declared outside itself.
-function collectFacts() {
+export function collectFacts() {
 	const canvas2d = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 	canvas2d.canvas.width = canvas2d.canvas.height = 1;
 	const cache = new Map();
@@ -220,23 +221,42 @@ function collectFacts() {
 		}
 	}
 
-	// A link is part of a sentence when the block around it has words of its own.
+	// A link is part of a sentence when its own line of text has words besides it. Headings,
+	// paragraphs and other blocks alongside it don't count, and nor does hidden text.
+	const displayOf = (el) => getComputedStyle(el).display;
+	const wordsIn = (node) => {
+		if (node.nodeType === Node.TEXT_NODE) {
+			let box = node.parentElement;
+			while (displayOf(box) === "inline") box = box.parentElement;
+			const flowing = ["block", "list-item", "table-cell", "flow-root"].includes(displayOf(box));
+			return flowing ? (node.textContent.match(/\p{L}{2,}/gu)?.length ?? 0) : 0;
+		}
+		if (node.nodeType !== Node.ELEMENT_NODE || node.matches("a, button, .sr-only")) return 0;
+		if (!node.checkVisibility({ visibilityProperty: true })) return 0;
+		return [...node.childNodes].reduce((sum, child) => sum + wordsIn(child), 0);
+	};
+	const endsLine = (node) =>
+		node.nodeType === Node.ELEMENT_NODE &&
+		!node.matches(".sr-only") &&
+		!["none", "contents"].includes(displayOf(node)) &&
+		!displayOf(node).startsWith("inline");
 	const inSentence = (link) => {
-		if (getComputedStyle(link).display !== "inline") return false;
-		let block = link.parentElement;
-		while (block && getComputedStyle(block).display.startsWith("inline")) block = block.parentElement;
-		if (!block) return false;
-		const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-		let words = 0;
-		while (walker.nextNode()) {
-			if (!walker.currentNode.parentElement.closest("a, button")) words += walker.currentNode.textContent.match(/\p{L}{2,}/gu)?.length ?? 0;
+		if (displayOf(link) !== "inline") return false;
+		// Climb out of inline wrappers such as <em>, then read both ways until a block.
+		let start = link;
+		while (displayOf(start.parentElement) === "inline") start = start.parentElement;
+		let words = wordsIn(start);
+		for (const direction of ["previousSibling", "nextSibling"]) {
+			for (let node = start[direction]; node && !endsLine(node); node = node[direction]) words += wordsIn(node);
 		}
 		return words >= 2;
 	};
 	// Height of everything that responds to a click: the control, what's inside it,
-	// a stretched ::before or ::after, and the control's label.
+	// a stretched ::before or ::after, and a label wrapped around it. A label placed beside
+	// or above a field is a separate target, so it doesn't make the field any taller.
 	const clickHeight = (control) => {
-		const boxes = [control, ...control.querySelectorAll("*"), ...(control.labels ?? [])]
+		const wrappers = [...(control.labels ?? [])].filter((label) => label.contains(control));
+		const boxes = [control, ...control.querySelectorAll("*"), ...wrappers]
 			.filter((el) => el === control || isShown(el))
 			.flatMap((el) => [...el.getClientRects()]);
 		let height = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top));
@@ -297,14 +317,13 @@ function collectFacts() {
 class Unreachable extends Error {}
 
 /** Starts headless Chrome with a throwaway profile. close() stops it and deletes the profile. */
-async function startChrome() {
-	const executable = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-	if (!existsSync(executable)) throw new Unreachable(`Chrome not found at ${executable}. Set CHROME_PATH to its location.`);
+export async function startChrome() {
+	if (!existsSync(CHROME)) throw new Unreachable(`Chrome not found at ${CHROME}. Set CHROME_PATH to its location.`);
 
 	const profile = mkdtempSync(path.join(tmpdir(), "ui-check-"));
 	// Port 0 lets Chrome pick a free one, so it never meets a browser already running.
 	const chrome = spawn(
-		executable,
+		CHROME,
 		["--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"],
 		{ stdio: "ignore" },
 	);
@@ -322,11 +341,11 @@ async function startChrome() {
 		await sleep(250);
 	}
 	await close();
-	throw new Unreachable(`Chrome at ${executable} did not start.`);
+	throw new Unreachable(`Chrome at ${CHROME} did not start.`);
 }
 
 /** Opens a tab and returns send(method, params) plus a hook for its events. */
-async function openTab(port) {
+export async function openTab(port) {
 	const target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json();
 	const socket = new WebSocket(target.webSocketDebuggerUrl);
 	await new Promise((resolve, reject) => {
