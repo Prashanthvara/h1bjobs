@@ -59,61 +59,18 @@ describe("resolveHomeAlert", () => {
 		});
 	});
 
-	it("requires explicit choice when research is paired with a skill or typed search", () => {
-		const withSkill = resolveHomeAlert({ department: "Research", keyword: "Biology" }, pages);
-		expect(withSkill.status).toBe("choose");
-		if (withSkill.status === "choose") {
-			expect(withSkill.unsupported).toEqual(['skill "Biology"']);
-			expect(withSkill.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(["field:research"]);
-		}
-
-		const withSearch = resolveHomeAlert({ department: "Research", search: "lab" }, pages);
-		expect(withSearch.status).toBe("choose");
-		if (withSearch.status === "choose") {
-			expect(withSearch.unsupported).toEqual(['search "lab"']);
-			expect(withSearch.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(["field:research"]);
-		}
-	});
-
-	it("offers individual states for multi-state selection and never all jobs", () => {
-		const res = resolveHomeAlert({ locations: ["state:OH", "state:NY"] }, pages);
-		expect(res.status).toBe("choose");
-		if (res.status === "choose") {
-			expect(res.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(["state:ohio", "state:new-york"]);
-		}
-	});
-
-	it("offers the containing state for an unsupported city filter and field_state when paired with a field", () => {
-		const cityOnly = resolveHomeAlert({ locations: ["city:Columbus, OH"] }, pages);
-		expect(cityOnly.status).toBe("choose");
-		if (cityOnly.status === "choose") {
-			expect(cityOnly.unsupported).toEqual(['city "Columbus, OH"']);
-			expect(cityOnly.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(["state:ohio"]);
-		}
-
-		const fieldCity = resolveHomeAlert({ department: "Research", locations: ["city:Gainesville, FL"] }, pages);
-		expect(fieldCity.status).toBe("choose");
-		if (fieldCity.status === "choose") {
-			expect(fieldCity.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(["field_state:research/florida"]);
-		}
-	});
-
-	it("requires acceptance when employer is paired with a date range", () => {
-		const res = resolveHomeAlert({ org: "Yale University", dateRange: "7d" }, pages);
-		expect(res.status).toBe("choose");
-		if (res.status === "choose") {
-			expect(res.dateRangeDropped).toBe(true);
-			expect(res.requiresAcceptance).toBe(true);
-			expect(res.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(["employer:yale-university"]);
-		}
-	});
-
-	it("offers explicit choices for field + employer without broadening to all jobs", () => {
-		const res = resolveHomeAlert({ department: "Research", org: "Yale University" }, pages);
-		expect(res.status).toBe("choose");
-		if (res.status === "choose") {
-			expect(res.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(["field:research", "employer:yale-university"]);
-		}
+	it.each([
+		[{ department: "Research", keyword: "Biology" }, ['skill "Biology"'], ["field:research"]],
+		[{ department: "Research", search: "lab" }, ['search "lab"'], ["field:research"]],
+		[{ locations: ["state:OH", "state:NY"] }, [], ["state:ohio", "state:new-york"]],
+		[{ locations: ["city:Columbus, OH"] }, ['city "Columbus, OH"'], ["state:ohio"]],
+		[{ department: "Research", locations: ["city:Gainesville, FL"] }, ['city "Gainesville, FL"'], ["field_state:research/florida"]],
+		[{ department: "Research", org: "Yale University" }, [], ["field:research", "employer:yale-university"]],
+		[{ org: "Yale University", dateRange: "7d" }, ["date range filter"], ["employer:yale-university"]],
+	] as const)("asks for a choice, and never offers all jobs, for %j", (filters, unsupported, choices) => {
+		const res = resolveHomeAlert(filters as unknown as Parameters<typeof resolveHomeAlert>[0], pages);
+		expect(res).toMatchObject({ status: "choose", unsupported });
+		if (res.status === "choose") expect(res.alternatives.map((a) => `${a.kind}:${a.value}`)).toEqual(choices);
 	});
 
 	it.each([

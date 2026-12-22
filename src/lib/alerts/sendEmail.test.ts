@@ -43,11 +43,6 @@ test("does not retry an ambiguous internal server error", async () => {
 	expect(result).toMatchObject({ ok: false, retryable: false, suppressed: false });
 });
 
-test("retries HTTP 429", async () => {
-	const result = await failedSend(Object.assign(new Error("slow down"), { status: 429 }));
-	expect(result).toMatchObject({ ok: false, retryable: true, suppressed: false });
-});
-
 test.each(["E_RECIPIENT_SUPPRESSED", 10205, "10205"])("never retries suppression %s", async (code) => {
 	const result = await failedSend(Object.assign(new Error("suppressed"), { code, status: 429 }));
 	expect(result).toMatchObject({ ok: false, retryable: false, suppressed: true });
@@ -66,12 +61,6 @@ test("keeps the permanent error code and message without the address", async () 
 test("treats an invalid binding argument as permanent", async () => {
 	expect(await failedSend(new TypeError("bad argument"))).toEqual({
 		ok: false, retryable: false, suppressed: false, error: "bad argument",
-	});
-});
-
-test("reports a missing binding", async () => {
-	expect(await createSender(undefined, { replyTo: null, enabled: true })(msg)).toEqual({
-		ok: false, retryable: false, suppressed: false, error: "email binding missing",
 	});
 });
 

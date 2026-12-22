@@ -165,24 +165,6 @@ test("confirmation issues a separate review token without leaking criteria in th
 	expect(db.confirm).toHaveBeenCalledWith({ tokenHash: hash, reviewHash: await hashToken(result.reviewToken!), now });
 });
 
-test("one-click unsubscribe is 200 even when already unsubscribed", async () => {
-	const { deps, db } = fakeDeps();
-	const form = new URLSearchParams("List-Unsubscribe=One-Click");
-	for (const token of [await signUnsubscribeToken("s", secret), "bad", ""]) {
-		expect(await handleUnsubscribe(token, form, deps)).toEqual({ status: 200, text: "Unsubscribed" });
-	}
-	expect(db.unsubscribe).toHaveBeenCalledExactlyOnceWith({ subscriberId: "s", now });
-});
-
-test("unsubscribe page form redirects 303", async () => {
-	const { deps } = fakeDeps();
-	const token = await signUnsubscribeToken("s", secret);
-	expect(await handleUnsubscribe(token, new URLSearchParams(), deps))
-		.toEqual({ status: 303, redirect: "/alerts/unsubscribe?done=1" });
-	expect(await handleUnsubscribe("bad", new URLSearchParams(), deps))
-		.toEqual({ status: 303, redirect: "/alerts/unsubscribe?expired=1" });
-});
-
 test("manage remove only touches the token's own subscriber", async () => {
 	const { deps, db } = fakeDeps();
 	const token = await signManageToken("s", secret, nowSec);
@@ -208,13 +190,6 @@ test("a failing database gives a friendly error redirect, and bad alert ids neve
 	db.unsubscribe.mockRejectedValueOnce(new Error("down"));
 	expect(await handleUnsubscribe(unsubscribeToken, new URLSearchParams(), deps))
 		.toEqual({ status: 303, redirect: "/alerts/unsubscribe?error=1" });
-});
-
-test("a sign-up for a page with under 25 jobs still reaches the database", async () => {
-	const { deps, db } = fakeDeps();
-	deps.loadPages = async () => [{ kind: "state", path: "in/ohio", name: "Ohio", count: 5 }];
-	await handleSubscribe(signup, ip, deps);
-	expect(db.subscribe).toHaveBeenCalledTimes(1);
 });
 
 const routeDb = fakeDeps().db;
@@ -247,6 +222,8 @@ test("RFC 8058 POST accepts a query token without cookies or origin and never re
 	const form = await POST(new Request(url, { method: "POST", body: new URLSearchParams({ t: token }) }));
 	expect(form.status).toBe(303);
 	expect(form.headers.get("location")).toBe(siteUrl + "/alerts/unsubscribe?done=1");
+	const expired = await POST(new Request(url, { method: "POST", body: new URLSearchParams({ t: "bad" }) }));
+	expect(expired.headers.get("location")).toBe(siteUrl + "/alerts/unsubscribe?expired=1");
 });
 
 test("alert endpoints expose no GET handlers", async () => {

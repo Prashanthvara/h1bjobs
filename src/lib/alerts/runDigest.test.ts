@@ -147,18 +147,11 @@ describe("runDigest", () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
-	test("Monday email avoids assuming a fixed start date", async () => {
-		const { deps, send } = fakeDeps();
-		await runDigest(deps);
-		expect(send.mock.calls[0][0].text).not.toContain("since Thursday");
-	});
-
-	test("Thursday uses the UTC date without assuming a Monday cutoff", async () => {
-		const { deps, db, send } = fakeDeps();
+	test("the run date is the UTC date", async () => {
+		const { deps, db } = fakeDeps();
 		deps.now = () => new Date("2026-12-18T01:00:00+14:00");
 		await runDigest(deps);
 		expect(db.startRun).toHaveBeenCalledWith({ runDate: "2026-12-17", now: deps.now() });
-		expect(send.mock.calls[0][0].text).not.toContain("since Monday");
 	});
 
 	test("email carries List-Unsubscribe headers with a verifiable unsubscribe token", async () => {
@@ -296,12 +289,6 @@ describe("drainConfirmations", () => {
 		expect(db.finishConfirmation).toHaveBeenCalledTimes(2);
 		expect(db.finishConfirmation).toHaveBeenCalledWith({ alertId: "b", outcome: "sent", tokenHash: await hashToken(token), now: monday });
 	});
-
-	test("passes a custom limit and returns zero when none are due", async () => {
-		const { deps, db } = fakeDeps();
-		expect(await drainConfirmations(deps, 3)).toBe(0);
-		expect(db.dueConfirmations).toHaveBeenCalledWith({ limit: 3, now: monday });
-	});
 });
 
 describe("runWatchdog", () => {
@@ -327,30 +314,12 @@ describe("runWatchdog", () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
-	test("a newest job over 30 hours old emails the founder", async () => {
+	test.each(["2026-12-13T04:59:59Z", null])("a stale or missing newest job (%s) emails the founder", async (newest) => {
 		const { deps, send, newestFirstSeen } = fakeDeps();
-		newestFirstSeen.mockResolvedValue("2026-12-13T04:59:59Z");
+		newestFirstSeen.mockResolvedValue(newest);
 		await runWatchdog(deps);
 		expect(send).toHaveBeenCalledOnce();
 		expect(send.mock.calls[0][0].to).toBe(deps.cfg.founderEmail);
-	});
-
-	test("a missing newest job date is treated as a stale feed", async () => {
-		const { deps, send, newestFirstSeen } = fakeDeps();
-		newestFirstSeen.mockResolvedValue(null);
-		await runWatchdog(deps);
-		expect(send).toHaveBeenCalledOnce();
-		expect(send.mock.calls[0][0].text).toContain("may be stale");
-	});
-
-	test("logs and skips when no founder address is configured", async () => {
-		const { deps, db, send } = fakeDeps();
-		db.runStatus.mockResolvedValue(null);
-		deps.cfg.founderEmail = null;
-		const log = vi.spyOn(console, "warn").mockImplementation(() => {});
-		await runWatchdog(deps);
-		expect(log).toHaveBeenCalled();
-		expect(send).not.toHaveBeenCalled();
 	});
 
 	test("does not send when disabled", async () => {

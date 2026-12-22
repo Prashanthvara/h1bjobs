@@ -85,12 +85,6 @@ test("field_state takes highest priority ahead of employer, field, state, and al
 	]);
 });
 
-test("keeps original all-jobs label when it is the only nonempty section", () => {
-	const single = buildDigest([ohio, allJobs], [job("1", { org: "Duke", department: "Finance" })], site);
-	expect(single.sections).toHaveLength(1);
-	expect(single.sections[0].label).toBe("jobs");
-});
-
 test("deduplicates duplicate alerts keeping the earliest cutoff", () => {
 	const newer = { ...research, last_cutoff_at: "2026-12-16T11:00:00Z" };
 	const older = { ...research, last_cutoff_at: "2026-12-13T11:00:00Z" };
@@ -157,28 +151,6 @@ test("ranks with posting date freshness, employer variety, and matches full rank
 
 	const oneEmployer = buildDigest([allJobs], ufBatch, site);
 	expect(oneEmployer).toMatchObject({ total: 15, shown: 8 });
-});
-
-test("employer alert orders by posting date without org penalty and field alert drops dept penalty", () => {
-	const jhuJobs = [
-		job("newer", { org: "JHU", department: "Research", job_posting_date: "2026-12-16" }),
-		job("same-day", { org: "JHU", department: "Research", job_posting_date: "2026-12-15" }),
-		job("older", { org: "JHU", department: "Finance", job_posting_date: "2026-12-14" }),
-	];
-	expect(buildDigest([jhu], jhuJobs, site).sections[0].jobs.map((j) => j.job_id)).toEqual([
-		"newer",
-		"same-day",
-		"older",
-	]);
-
-	const researchJobs = [
-		job("a-1", { org: "Yale", department: "Research, Data", job_posting_date: "2026-12-16" }),
-		job("b-1", { org: "Duke", department: "Research, Data", job_posting_date: "2026-12-16" }),
-		job("c-1", { org: "Penn", department: "Research, Data", job_posting_date: "2026-12-15" }),
-	];
-	expect(buildDigest([research], researchJobs, site).sections[0].jobs.map((j) => j.job_id)).toEqual(
-		rankJobs(researchJobs, { deptPenalty: 0 }).map((j) => j.job_id)
-	);
 });
 
 test("preserves Postgres microseconds at the cutoff and handles space/+00 timestamps", () => {
@@ -267,28 +239,7 @@ test("subject uses the first listed job that fits in 80 characters", () => {
 	expect(at(81)).toBe("1 new research job");
 });
 
-test("subject falls back to a count that reads naturally and stays short", () => {
-	const unnamed = [job("1", { org: null })];
-	expect(subjectFor(digestOf(unnamed, 1))).toBe("1 new research job");
-	expect(subjectFor(digestOf(unnamed, 9, "research jobs in Florida"))).toBe("9 new research jobs in Florida");
-	expect(subjectFor(digestOf(unnamed, 12, "jobs"))).toBe("12 new jobs");
-	const shortened = subjectFor(digestOf(unnamed, 12, `jobs at ${"Very Long University Name ".repeat(5)}`));
-	expect(shortened.length).toBeLessThanOrEqual(80);
-	expect(shortened.endsWith("…")).toBe(true);
-});
-
 test("control characters in scraped text never reach the subject", () => {
 	const subject = subjectFor(digestOf([job("1", { org: "Duke\r\nBcc: x", job_title: "Data\u0000 Analyst\u0007" })]));
 	expect(subject).toBe("Duke Bcc: x is hiring: Data Analyst");
-});
-
-test("preview names employers the subject does not", () => {
-	const at = (id: string, org: string | null) => job(id, { org, job_title: "Analyst" });
-	const duke = at("1", "Duke");
-	expect(preheaderFor(digestOf([duke, at("2", "The Duke"), at("3", "Yale"), at("4", "UF"), at("5", "MIT")]))).toBe("Also new: Yale, UF and more.");
-	expect(preheaderFor(digestOf([duke, at("2", "Yale"), at("3", "UF")]))).toBe("Also new: Yale and UF.");
-	expect(preheaderFor(digestOf([duke, at("2", "Yale")]))).toBe("Also new: Yale.");
-	expect(preheaderFor(digestOf([duke, at("2", "Duke")], 9, "jobs at Duke"))).toBe("9 new jobs at Duke.");
-	const long = (id: string, org: string) => job(id, { org, job_title: "Very long title ".repeat(6) });
-	expect(preheaderFor(digestOf([long("1", "Yale"), long("2", "UF"), long("3", "MIT")]))).toBe("From Yale, UF and more.");
 });

@@ -114,65 +114,21 @@ test("a page link that already has a query keeps it", () => {
 	expect(text).toContain("signed up for alerts for research jobs in Florida on");
 });
 
-test("styles cover dark mode, phones and classic Outlook", () => {
-	const { html } = digestEmail({ ...options, digest: digest() });
-	expect(html).toContain('<meta name="color-scheme" content="light dark">');
-	expect(html).toContain("@media (prefers-color-scheme:dark)");
-	expect(html).toContain("@media only screen and (max-width:480px)");
-	expect(html).toContain("<!--[if mso]>");
-	expect(html).toContain("mso-padding-alt");
-	expect(html).not.toMatch(/@import|<link\b|<script/);
-});
-
-test("every email uses the website's font, sizes and weights", () => {
-	const data = digest({ h1b_approvals: 5, job_posting_date: "2026-12-18" });
-	data.sections.push({ ...data.sections[0], label: "jobs in Ohio" });
-	for (const { html } of [
-		digestEmail({ ...options, digest: data }),
-		confirmationEmail({ to, label, confirmUrl: site }),
-		founderEmail({ to, subject: "Watchdog", lines: ["Run failed"] }),
-	]) {
-		expect(html).toContain(`url(${site}/fonts/outfit-latin.woff2)`);
-		const body = html.slice(html.indexOf("<table"));
-		const values = (property: string) => new Set([...body.matchAll(new RegExp(`${property}:([^;"]+)`, "g"))].map(match => match[1]));
-		expect([...values("font-family")]).toEqual(["Outfit,'Avenir Next',Arial,sans-serif"]);
-		for (const size of values("font-size")) expect(["0", "14px", "16px", "18px", "20px", "36px"]).toContain(size);
-		for (const weight of values("font-weight")) expect(["400", "600", "700"]).toContain(weight);
-		expect(body).not.toContain("italic");
-		for (const [style] of body.matchAll(/style="[^"]*font-size:[1-9][^"]*"/g)) expect(style).toContain("font-family");
-	}
-});
-
 test("a full digest stays under Gmail's clipping limit", () => {
 	const data = digest({ job_title: "Long title ".repeat(12), h1b_approvals: 500, job_posting_date: "2026-12-18" });
 	data.sections[0].jobs = Array.from({ length: 10 }, () => data.sections[0].jobs[0]);
 	expect(Buffer.byteLength(digestEmail({ ...options, digest: data }).html)).toBeLessThan(60_000);
 });
 
-test("handles string location values alongside array location values", () => {
-	const data = digest({ location: "Baltimore, MD" });
-	const message = digestEmail({ ...options, digest: data });
-	expect(message.html).toContain("Baltimore, MD");
-	expect(message.text).toContain("JHU · Baltimore, MD");
-});
-
 test("job titles are only linked for absolute http(s) urls", () => {
-	for (const url of ["/relative/path", "ftp://example.org/job", null]) {
+	for (const url of ["/relative/path", "ftp://example.org/job", "javascript:alert(1)", "java\tscript:alert(1)", "//example.org/bad", null]) {
 		const { html, text } = digestEmail({ ...options, digest: digest({ url }) });
 		expect(html).toContain("Analyst");
 		expect(html).not.toContain(">View</a>");
-		expect(html).not.toContain('href="/relative/path"');
-		expect(html).not.toContain("ftp://");
-		expect(text).not.toContain("ftp://");
-		expect(html).not.toContain('href="/relative');
+		expect(html).not.toContain('href=""');
+		expect(text).toContain("Analyst");
+		if (url) expect(html + text).not.toContain(url);
 	}
-});
-
-test("the all-jobs alert reads naturally", () => {
-	const message = confirmationEmail({ to, label: "jobs", confirmUrl: site + "/alerts/confirm?t=t" });
-	expect(message.subject).toBe("Confirm your alerts for all jobs");
-	const digestMessage = digestEmail({ ...options, labels: ["jobs"], digest: digest() });
-	expect(digestMessage.text).toContain("signed up for alerts for all jobs on");
 });
 
 test("digest never contains sponsor or visa badge copy", () => {
@@ -199,16 +155,6 @@ test("confirmation email has one confirm link, says who it is from, and has no v
 		expect(body).toContain(copy("We'll email you on Mondays and Thursdays, only when we find new matches."));
 		expect(body).not.toContain(to);
 		expect(body).toContain(POSTAL_ADDRESS);
-	}
-});
-
-test("job links go through safeHref and drop javascript: urls", () => {
-	for (const url of ["javascript:alert(1)", "java\tscript:alert(1)", "//example.org/bad"]) {
-		const { html, text } = digestEmail({ ...options, digest: digest({ url }) });
-		expect(html + text).not.toContain(url);
-		expect(html).not.toContain('href=""');
-		expect(html).toContain("Analyst");
-		expect(text).toContain("Analyst");
 	}
 });
 

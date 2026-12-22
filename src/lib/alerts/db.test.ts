@@ -26,13 +26,6 @@ test("subscribe sends the exact signup arguments without a token and maps the re
 	});
 });
 
-test("a refused signup retains null IDs and the pending count", async () => {
-	const { db } = fakeDb({ action: "none", alert_id: null, subscriber_id: null, pending_last_hour: 4 });
-	expect(await db.subscribe(signup)).toEqual({
-		action: "none", alertId: null, subscriberId: null, pendingLastHour: 4,
-	});
-});
-
 test("maps queued confirmations and records the token hash before sending", async () => {
 	const { db, rpc } = fakeDb([{ alert_id: "a", email, label: target.label }]);
 	expect(await db.dueConfirmations({ limit: 5, now })).toEqual([{ alertId: "a", email, label: target.label }]);

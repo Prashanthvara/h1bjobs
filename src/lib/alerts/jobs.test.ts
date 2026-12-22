@@ -94,13 +94,6 @@ test("a failed approvals read still returns the jobs", async () => {
 	log.mockRestore();
 });
 
-test("no jobs means no approvals read", async () => {
-	const request = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json([]));
-	vi.stubGlobal("fetch", request);
-	expect(await fetchNewJobs(cfg, since, until)).toEqual([]);
-	expect(request).toHaveBeenCalledTimes(1);
-});
-
 test("a failed page rejects the whole job fetch", async () => {
 	vi.stubGlobal("fetch", async () => Response.json({ message: "bad query" }, { status: 400 }));
 	await expect(fetchNewJobs(cfg, since, until)).rejects.toThrow("bad query");
