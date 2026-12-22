@@ -24,28 +24,10 @@ async function fetchCompanyRows<T>(columns: readonly string[]): Rows<T> {
 export const fetchCompanies = () => fetchCompanyRows<Company>(COMPANY_COLUMNS);
 export const fetchCompanySummaries = () => fetchCompanyRows<CompanySummary>(COMPANY_SUMMARY_COLUMNS);
 
-/**
- * The newest visa jobs, capped at Supabase's 1000-row default.
- * Both callers must get the same rows, or a company card's job count won't match the list it
- * links to. That is why the query is shared and job_id breaks ties between same-day postings.
- */
-async function fetchJobRows<K extends keyof Job>(columns: readonly K[]): Rows<Pick<Job, K>> {
-	const { data, error } = await getClient()
-		.from("job")
-		.select(columns.join(", "))
-		.eq("is_visa", true)
-		.order("job_posting_date", { ascending: false })
-		.order("job_id", { ascending: false });
-	return { rows: (data ?? []) as unknown as Pick<Job, K>[], error: error?.message ?? null };
-}
-
 // Every home page visitor downloads these columns. Leaving out a Job field is a type error.
 const JOB_COLUMNS = [
 	"job_id", "org", "job_title", "location", "job_posting_date", "url", "is_visa", "keywords", "department",
 ] as const;
-
-export const fetchVisaJobs = (): Rows<Job> => fetchJobRows(JOB_COLUMNS);
-export const fetchVisaJobOrgDates = (): Rows<OrgDateRow> => fetchJobRows(["org", "job_posting_date"]);
 
 const MAX_ROWS = 1000;
 
@@ -63,7 +45,10 @@ export async function readAllRows<T>(
 	}
 }
 
-/** Every visa job from the last 30 days, unlike fetchVisaJobs, which stops at the newest 1000. */
+/**
+ * Every visa job from the last 30 days. All job lists and counts read through here, so an employer's number
+ * is the same everywhere. job_id breaks ties between same-day postings, so batches don't overlap.
+ */
 function fetchRecentRows<K extends keyof Job>(columns: readonly K[]): Rows<Pick<Job, K>> {
 	const client = getClient();
 	const cutoff = getThirtyDayCutoff();
@@ -80,6 +65,8 @@ function fetchRecentRows<K extends keyof Job>(columns: readonly K[]): Rows<Pick<
 }
 
 export const fetchRecentVisaJobs = (): Rows<Job> => fetchRecentRows(JOB_COLUMNS);
+/** Just enough to count each employer's jobs. */
+export const fetchRecentJobOrgDates = (): Rows<OrgDateRow> => fetchRecentRows(["org", "job_posting_date"]);
 /** Just enough to work out which landing pages exist. */
 export const fetchRecentLandingJobs = (): Rows<LandingJob> => fetchRecentRows(["org", "department", "location"]);
 

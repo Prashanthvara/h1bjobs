@@ -5,7 +5,7 @@ import { ExploreTabs } from "@/components/ExploreTabs";
 import { CompaniesClient } from "@/components/CompaniesClient";
 import { buildCompanyJobCounts } from "@/lib/companyJobCounts";
 import { routeMetadata } from "@/lib/sharedMetadata";
-import { fetchCompanies, fetchVisaJobCount, fetchVisaJobOrgDates } from "@/lib/siteData";
+import { fetchCompanies, fetchRecentJobOrgDates, fetchVisaJobCount } from "@/lib/siteData";
 
 // A backstop: the scraper normally refreshes this page through POST /api/revalidate.
 export const revalidate = 3600;
@@ -22,13 +22,13 @@ export default async function CompaniesPage() {
 	const [companies, jobCount, orgDates] = await Promise.all([
 		fetchCompanies(),
 		fetchVisaJobCount(),
-		fetchVisaJobOrgDates(),
+		fetchRecentJobOrgDates(),
 	]);
 
 	// Throwing keeps the last good page live; rendering would cache the error for an hour.
-	if (companies.error) throw new Error(`Refusing to cache an error page for the companies route: ${companies.error}`);
+	const error = companies.error ?? orgDates.error;
+	if (error) throw new Error(`Refusing to cache an error page for the companies route: ${error}`);
 	if (jobCount.error) console.error("visa job count query failed:", jobCount.error);
-	if (orgDates.error) console.error("job org/date query failed:", orgDates.error);
 
 	return (
 		<div className="min-h-screen bg-white font-sans text-slate-900">

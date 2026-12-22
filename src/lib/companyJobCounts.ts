@@ -2,11 +2,14 @@ import type { Company } from "@/lib/companyTypes";
 import type { OrgDateRow } from "@/lib/jobTypes";
 import { countValues } from "@/lib/facets";
 import { filterJobsByDateRange } from "@/lib/jobFilterUtils";
+import { PREFIXES, slugForName } from "@/lib/landingPages";
 import { normalizeOrgName, pickOrgRepresentatives } from "@/lib/orgName";
 
 export interface CompanyJobCount {
-	/** The spelling most jobs use, for the `?org=` link. */
+	/** The spelling most jobs use. */
 	org: string;
+	/** The employer's page, after /jobs/, e.g. "at/yale-university". */
+	path: string;
 	/** Last 30 days. Never 0. */
 	open: number;
 	/** Last 7 days. */
@@ -33,6 +36,7 @@ export function buildCompanyJobCounts(
 
 		counts[company.id] = {
 			org: representatives.get(key) ?? company.name,
+			path: PREFIXES.employer + slugForName(company.name),
 			open,
 			recent: recentByOrg.get(key) ?? 0,
 		};

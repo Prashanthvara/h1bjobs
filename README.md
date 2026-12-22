@@ -122,7 +122,7 @@ Pages come from the job data, so there is no list to maintain. `src/lib/landingP
 - **Fewer than 10 jobs**: also works, but asks search engines not to index it.
 - **No jobs**: returns a 404.
 
-Facilities and "Other" get no field page. Unlike the home page, these pages read every job from the last 30 days, not only the newest 1,000. Sponsored listings don't appear on them.
+Facilities and "Other" get no field page. Sponsored listings don't appear on them.
 
 ## Counting Apply clicks
 
@@ -138,7 +138,7 @@ Jobs that match filters a visitor has used before also move up. Those preference
 
 Each company card shows jobs posted in the last 30 days and the last 7 days.
 
-- **Counts cover the newest 1,000 jobs only**, the same ones the jobs page loads, so a card never promises more jobs than its link shows. In December 2026 those 1,000 jobs went back about three weeks. An employer can therefore be hiring and still show "No recent openings in our feed".
+- **One source.** The home page, company cards and landing pages all read every job from the last 30 days (`fetchRecentRows` in `src/lib/siteData.ts`). A card's count links to the employer's own page, and an employer with no jobs in that time shows "No recent openings".
 - **Employers are matched by name.** Nothing in the database links `company.name` to `job.org`, so `src/lib/orgName.ts` evens out differences in case, punctuation, and spacing. Other spelling differences leave a company with no jobs and no error. Run `npm run check:orgs` to find them.
-- **Small mismatches are normal.** The two pages refresh separately, up to an hour apart, so a count can differ briefly.
+- **Small mismatches are normal.** Pages refresh separately (the home and company pages hourly, landing pages daily, all of them after `POST /api/revalidate`), so a count can differ for a while.
 - **Dates use US Pacific time.** The server works out today's date (`src/lib/today.ts`) and sends it with the home page, so "New" labels (posted today or yesterday) and date filters are the same for every visitor. They can update a little late after midnight, until the cached page refreshes.

@@ -6,14 +6,10 @@ interface CompanyJobCountProps {
     className?: string;
 }
 
-/**
- * `range=30d` is in the link because `open` covers 30 days. The empty text says "in our feed" because the
- * feed holds only the newest 1000 jobs, so the employer may well be hiring.
- */
 export function CompanyJobCount({ count, className = "" }: CompanyJobCountProps) {
     if (!count) {
         return (
-            <span className={`text-sm text-gray-400 ${className}`}>No recent openings in our feed</span>
+            <span className={`text-sm text-gray-400 ${className}`}>No recent openings</span>
         );
     }
 
@@ -22,7 +18,7 @@ export function CompanyJobCount({ count, className = "" }: CompanyJobCountProps)
 
     return (
         <Link
-            href={`/?org=${encodeURIComponent(count.org)}&range=30d`}
+            href={`/jobs/${count.path}`}
             className={`group inline-flex items-baseline gap-1.5 text-sm whitespace-nowrap ${className}`}
             aria-label={`View ${openLabel} at ${count.org}`}
         >
