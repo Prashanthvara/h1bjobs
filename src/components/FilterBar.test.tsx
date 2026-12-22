@@ -154,6 +154,8 @@ describe.skipIf(!existsSync(CHROME))("FilterBar in the browser", () => {
 	});
 
 	it("searches once typing stops, and empties from the keyboard-usable button", async () => {
+		// Let the previous test's delayed search arrive first; on a busy computer it lands after the reset.
+		await new Promise((resolve) => setTimeout(resolve, 400));
 		await run("window.searches.length = 0");
 		await type("nur");
 		await type("se");
