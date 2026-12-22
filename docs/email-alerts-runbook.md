@@ -45,7 +45,7 @@ All three files in `supabase/migrations` are applied to production. For a new on
 
 - **Broken form** — Set `ALERTS_SIGNUP_MODE=closed` immediately. Hide the button on the next build. Confirmed subscribers continue receiving alerts.
 - **Wrong, duplicate or unexpected mail** — Disable `ALERTS_SENDING_ENABLED` and close signup. Account for any in-flight handoffs. Keep suppression, manage and unsubscribe running. Reconcile unknown deliveries before re-enabling. Preserve the tables and token secret.
-- **Old pilot Worker** — `jobs-alerts-pilot` is still deployed so its emailed links work. Rebuild it only from the `before-trim` tag.
+- **Old pilot Worker** — `jobs-alerts-pilot` is still deployed so its emailed links work. It can only be rebuilt from the `before-trim` tag, and deploying it would turn its hourly email schedule back on.
 
 ## Operations notes
 
