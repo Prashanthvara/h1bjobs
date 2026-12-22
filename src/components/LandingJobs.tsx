@@ -277,7 +277,8 @@ export function LandingJobs({ page, alertPages, jobs, logos, addedThisWeek, acce
             : `${addedThisWeek.toLocaleString("en-US")} added this week`;
 
     return (
-        <section id="jobs" aria-label="Jobs" className="scroll-mt-20">
+        <section id="jobs" aria-labelledby="jobs-heading" className="scroll-mt-20">
+            <h2 id="jobs-heading" className="sr-only">Jobs</h2>
             <Suspense fallback={null}>
                 <LandingStateParamSync onStateParam={handleStateParam} />
             </Suspense>

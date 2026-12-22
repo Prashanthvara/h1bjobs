@@ -2,12 +2,11 @@
 
 import { Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import { AlertButton } from "@/components/alerts/AlertButton";
-import { Header } from "@/components/Header";
-import { Footer } from "@/components/Footer";
-import { Hero } from "@/components/Hero";
+import { Container } from "@/components/Container";
 import { ExploreTabs } from "@/components/ExploreTabs";
 import { FilterBar } from "@/components/FilterBar";
 import { JobsList } from "@/components/JobsList";
+import { PageHeader } from "@/components/PageHeader";
 import { JobUrlFilters } from "@/components/JobUrlFilters";
 import { useAffinityProfile } from "@/components/useAffinityProfile";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -111,82 +110,81 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 	);
 
 	return (
-		<div className="min-h-screen bg-white font-sans text-slate-900">
-			<Header />
-			<main className="flex flex-col items-center w-full">
-				<Suspense fallback={null}>
-					<JobUrlFilters onFilters={applyUrlFilters} />
-				</Suspense>
+		<>
+			<Suspense fallback={null}>
+				<JobUrlFilters onFilters={applyUrlFilters} />
+			</Suspense>
 
-				<Hero
-					title="Your Alternative Path to H1B Sponsorship"
-					subtitle="Bring your skills to America's top universities, research institutes, and non-profits. Get your H1B sponsored while making a real-world impact."
-				>
-					<ExploreTabs active="jobs" jobCount={visaJobCount} companyCount={companyCount} />
-				</Hero>
+			<PageHeader
+				title="Your Alternative Path to H1B Sponsorship"
+				intro="Bring your skills to America's top universities, research institutes, and non-profits. Get your H1B sponsored while making a real-world impact."
+			>
+				<ExploreTabs active="jobs" jobCount={visaJobCount} companyCount={companyCount} />
+			</PageHeader>
 
-				<FilterBar
-					subject="jobs"
-					searchPlaceholder="Search by title, org, or skill..."
-					searchQuery={filters.search}
-					onSearchChange={setSearch}
-					stacked
-					filters={[
-						{
-							placeholder: "Location",
-							noun: "location",
-							width: "w-[160px]",
-							multiple: true,
-							groups: options.locations,
-							selected: filters.locations,
-							onChange: (locations) => {
-								update({ locations });
-								locations.forEach((value) =>
-									recordAffinitySignal("locations", value.slice(value.indexOf(":") + 1))
-								);
-							},
+			<FilterBar
+				subject="jobs"
+				searchPlaceholder="Search by title, org, or skill..."
+				searchQuery={filters.search}
+				onSearchChange={setSearch}
+				stacked
+				filters={[
+					{
+						placeholder: "Location",
+						noun: "location",
+						width: "w-[160px]",
+						multiple: true,
+						groups: options.locations,
+						selected: filters.locations,
+						onChange: (locations) => {
+							update({ locations });
+							locations.forEach((value) =>
+								recordAffinitySignal("locations", value.slice(value.indexOf(":") + 1))
+							);
 						},
-						{ placeholder: "Employer", noun: "employer", width: "w-[180px]", ...bind("org") },
-						{ placeholder: "Skills", noun: "skill", width: "w-[160px]", ...bind("keyword") },
-						{ placeholder: "Department", noun: "department", width: "w-[160px]", ...bind("department") },
-					]}
-					extraFilter={(width) => (
-						<Select
-							value={filters.dateRange ?? "any"}
-							onValueChange={(value) =>
-								update({ dateRange: value === "any" ? undefined : (value as JobDateRange) })
-							}
-						>
-							<SelectTrigger className={cn("h-10 w-[150px] border-gray-200 text-sm font-medium", width)}>
-								<SelectValue placeholder="Date posted" />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="any">Any time</SelectItem>
-								{options.dateRange.map(({ value, label }) => (
-									<SelectItem key={value} value={value}>{label}</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-					)}
-					summary={<Freshness jobs={searchedJobs} today={today} />}
-					action={
-						<AlertButton
-							resolution={alertResolution}
-							accent="#0A0A0A"
-							onClearFilters={hasFilters ? () => setFilters(NO_FILTERS) : undefined}
-						/>
-					}
-					onClear={hasActiveJobFilters(filters) ? () => setFilters(NO_FILTERS) : undefined}
-				/>
+					},
+					{ placeholder: "Employer", noun: "employer", width: "w-[180px]", ...bind("org") },
+					{ placeholder: "Skills", noun: "skill", width: "w-[160px]", ...bind("keyword") },
+					{ placeholder: "Department", noun: "department", width: "w-[160px]", ...bind("department") },
+				]}
+				extraFilter={(width) => (
+					<Select
+						value={filters.dateRange ?? "any"}
+						onValueChange={(value) =>
+							update({ dateRange: value === "any" ? undefined : (value as JobDateRange) })
+						}
+					>
+						<SelectTrigger className={cn("h-10 w-[150px] border-gray-200 text-sm font-medium", width)}>
+							<SelectValue placeholder="Date posted" />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="any">Any time</SelectItem>
+							{options.dateRange.map(({ value, label }) => (
+								<SelectItem key={value} value={value}>{label}</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				)}
+				summary={<Freshness jobs={searchedJobs} today={today} />}
+				action={
+					<AlertButton
+						resolution={alertResolution}
+						accent="#0A0A0A"
+						onClearFilters={hasFilters ? () => setFilters(NO_FILTERS) : undefined}
+					/>
+				}
+				onClear={hasActiveJobFilters(filters) ? () => setFilters(NO_FILTERS) : undefined}
+			/>
 
-				<div id="jobs" className="w-full max-w-7xl mx-auto px-7 md:px-10 lg:px-[150px] pb-20 scroll-mt-4">
+			<section id="jobs" aria-labelledby="jobs-heading" className="scroll-mt-4">
+				<Container className="pb-20">
+					<h2 id="jobs-heading" className="sr-only">Jobs</h2>
 					<div className="border-b border-gray-200 mb-4"></div>
 					<JobsList jobs={rankedJobs} companies={companies} today={today} />
-				</div>
-				{browse}
-			</main>
-			<Footer />
-		</div>
+				</Container>
+			</section>
+			{browse}
+		</>
 	);
 }
 

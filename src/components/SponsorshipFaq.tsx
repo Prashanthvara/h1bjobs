@@ -1,3 +1,6 @@
+import { Container } from "@/components/Container";
+import { UnbrokenTerms } from "@/components/UnbrokenTerms";
+
 const QUESTIONS = [
     {
         question: "Why is there no lottery?",
@@ -15,20 +18,20 @@ const QUESTIONS = [
 
 export function SponsorshipFaq() {
     return (
-        <section className="border-t border-[#E8E8E8]">
-            <div className="mx-auto grid max-w-7xl gap-x-12 gap-y-6 px-7 py-10 md:px-10 lg:px-[150px] xl:grid-cols-[292px_minmax(0,1fr)] xl:py-[72px]">
-                <h2 className="text-[28px] font-bold leading-8 tracking-[-0.025em] text-[#0A0A0A] xl:text-4xl xl:leading-10">
-                    How cap-exempt sponsorship works
+        <section className="border-t">
+            <Container className="grid gap-x-12 gap-y-6 py-10 xl:grid-cols-[292px_minmax(0,1fr)] xl:py-18">
+                <h2 className="text-2xl font-bold tracking-tight xl:text-4xl">
+                    <UnbrokenTerms>How cap-exempt sponsorship works</UnbrokenTerms>
                 </h2>
                 <dl className="flex flex-col gap-6 xl:gap-8">
                     {QUESTIONS.map(({ question, answer }) => (
                         <div key={question}>
-                            <dt className="text-lg font-semibold leading-6 text-[#0A0A0A] xl:text-[19px]">{question}</dt>
-                            <dd className="mt-1.5 text-base leading-[25px] text-gray-600 xl:text-[17px] xl:leading-[27px]">{answer}</dd>
+                            <dt className="text-lg font-semibold">{question}</dt>
+                            <dd className="mt-1.5 text-base text-ink-muted"><UnbrokenTerms>{answer}</UnbrokenTerms></dd>
                         </div>
                     ))}
                 </dl>
-            </div>
+            </Container>
         </section>
     );
 }

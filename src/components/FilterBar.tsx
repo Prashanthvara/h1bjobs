@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Container } from "@/components/Container";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxProps } from "@/components/ui/combobox";
@@ -90,7 +91,7 @@ export function FilterBar({
     return (
         <div role="search" aria-label={`Filter ${subject}`} className="w-full">
             <div className="bg-white sticky top-[57px] z-40">
-                <div className="max-w-7xl mx-auto px-7 md:px-10 lg:px-[150px] py-3">
+                <Container className="py-3">
                     <div className={cn("hidden md:flex items-center gap-2", stacked && "md:flex-wrap")}>
                         {searchBox(searchPlaceholder, stacked ? "w-full" : "flex-1 min-w-[200px]")}
                         {controls(false)}
@@ -108,10 +109,10 @@ export function FilterBar({
                         </Button>
                     </div>
                     {mobileOpen && <div className="md:hidden mt-3 space-y-3 pb-1">{controls(true)}</div>}
-                </div>
+                </Container>
             </div>
 
-            <div className="max-w-7xl mx-auto px-7 md:px-10 lg:px-[150px] py-3 flex flex-wrap items-center justify-end gap-2 text-sm">
+            <Container className="py-3 flex flex-wrap items-center justify-end gap-2 text-sm">
                 <div className="min-w-0 flex-1">{summary}</div>
                 {action}
                 {onClear && (
@@ -124,7 +125,7 @@ export function FilterBar({
                         <X className="h-3.5 w-3.5 ml-1" />
                     </Button>
                 )}
-            </div>
+            </Container>
         </div>
     );
 }

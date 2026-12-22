@@ -97,7 +97,7 @@ export function JobCard({ job, logoUrl, today }: { job: Job; logoUrl: string | n
             }
             title={
                 <div className="flex items-baseline gap-2.5">
-                    <h4 className={TITLE}>{job.job_title || "Job title not listed"}</h4>
+                    <h3 className={TITLE}>{job.job_title || "Job title not listed"}</h3>
                     {isNewJob(job.job_posting_date, today) && (
                         <Badge variant="secondary" className="text-xs bg-green-50 text-green-700 border-0 shrink-0 font-semibold">
                             New
@@ -154,7 +154,7 @@ export function SponsoredJobCard({ job }: { job: SponsoredJob }) {
                 </span>
             }
             logo={<Logo src={job.logoUrl} org={job.org} className="border-indigo-200" />}
-            title={<h4 className={cn(TITLE, "pr-20 md:pr-24")}>{job.title}</h4>}
+            title={<h3 className={cn(TITLE, "pr-20 md:pr-24")}>{job.title}</h3>}
             meta={[
                 <span key="org" className="font-medium">{job.org}</span>,
                 <span key="location">Remote</span>,

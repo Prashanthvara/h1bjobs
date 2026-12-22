@@ -83,7 +83,7 @@ function MobileSummary({ company, jobCount }: CardProps) {
                     iconClass="h-5 w-5"
                 />
                 <div className="flex flex-col min-w-0 justify-center min-h-12">
-                    <h4 className="font-bold text-base text-gray-900 leading-tight">{company.name}</h4>
+                    <h3 className="font-bold text-base text-gray-900 leading-tight">{company.name}</h3>
                     <div className="flex items-center gap-1 text-xs text-gray-500 mt-1">
                         <MapPin className="h-3 w-3 shrink-0" />
                         <span className="truncate">{company.location}</span>
@@ -131,7 +131,7 @@ function DesktopSummary({ company, jobCount }: CardProps) {
             </div>
 
             <div className="md:contents">
-                <h4 className="font-bold text-lg text-gray-900 m-0 md:col-start-2 md:row-start-1 md:self-center">{company.name}</h4>
+                <h3 className="font-bold text-lg text-gray-900 m-0 md:col-start-2 md:row-start-1 md:self-center">{company.name}</h3>
                 <div className="flex items-center gap-2 text-sm text-gray-600 md:col-start-2 md:row-start-2 md:self-center">
                     <MapPin className="h-4 w-4" />
                     <span className="whitespace-nowrap">{company.location}</span>
@@ -202,7 +202,7 @@ function Details({ company }: { company: Company }) {
             <div className="border-t border-gray-100 pt-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
                     <div className="bg-blue-50 p-4 rounded-lg">
-                        <h5 className="font-semibold text-blue-900 mb-3 flex items-center">Why This Employer is H-1B Cap-Exempt</h5>
+                        <h4 className="font-semibold text-blue-900 mb-3 flex items-center">Why This Employer is H-1B Cap-Exempt</h4>
                         <p className="text-gray-700">{company.exemptiondetails}</p>
                         <p className="mt-2 text-sm text-green-600 font-medium">
                             Benefit: Apply anytime without the lottery – more stability for your career!

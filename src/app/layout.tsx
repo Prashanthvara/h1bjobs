@@ -3,6 +3,7 @@ import { Outfit } from "next/font/google";
 import "./globals.css";
 import { getSiteUrl } from "@/lib/siteUrl";
 import { CloudflareAnalytics } from "@/components/CloudflareAnalytics";
+import { PageShell } from "@/components/PageShell";
 import { OG_IMAGE, OG_SITE_NAME } from "@/lib/sharedMetadata";
 
 const normalizedSiteUrl = getSiteUrl();
@@ -59,8 +60,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth">
       <head />
       <body className={`${outfit.variable} font-sans antialiased`}>
-
-        {children}
+        <PageShell>{children}</PageShell>
         <CloudflareAnalytics />
       </body>
     </html>

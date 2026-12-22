@@ -1,6 +1,4 @@
-import { Header } from "@/components/Header";
-import { Footer } from "@/components/Footer";
-import { Hero } from "@/components/Hero";
+import { PageHeader } from "@/components/PageHeader";
 import { ExploreTabs } from "@/components/ExploreTabs";
 import { CompaniesClient } from "@/components/CompaniesClient";
 import { buildCompanyJobCounts } from "@/lib/companyJobCounts";
@@ -31,22 +29,17 @@ export default async function CompaniesPage() {
 	if (jobCount.error) console.error("visa job count query failed:", jobCount.error);
 
 	return (
-		<div className="min-h-screen bg-white font-sans text-slate-900">
-			<Header />
-			<main className="flex flex-col items-center w-full">
-				<Hero
-					title="H-1B Cap-Exempt Employers"
-					subtitle="Universities, research institutes, and non-profits that can sponsor your H-1B at any time of year — no cap, no lottery."
-				>
-					<ExploreTabs active="companies" jobCount={jobCount.count} companyCount={companies.rows.length} />
-				</Hero>
-
-				<CompaniesClient
-					companies={companies.rows}
-					jobCounts={buildCompanyJobCounts(companies.rows, orgDates.rows)}
-				/>
-			</main>
-			<Footer />
-		</div>
+		<>
+			<PageHeader
+				title="H-1B Cap-Exempt Employers"
+				intro="Universities, research institutes, and non-profits that can sponsor your H-1B at any time of year — no cap, no lottery."
+			>
+				<ExploreTabs active="companies" jobCount={jobCount.count} companyCount={companies.rows.length} />
+			</PageHeader>
+			<CompaniesClient
+				companies={companies.rows}
+				jobCounts={buildCompanyJobCounts(companies.rows, orgDates.rows)}
+			/>
+		</>
 	);
 }

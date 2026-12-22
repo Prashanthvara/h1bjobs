@@ -1,8 +1,10 @@
 "use client"
 
 import { useMemo, useState } from "react";
+import { Container } from "@/components/Container";
 import { FilterBar } from "@/components/FilterBar";
 import { CompanyList } from "@/components/CompanyList";
+import { UnbrokenTerms } from "@/components/UnbrokenTerms";
 import type { Company } from "@/lib/companyTypes";
 import type { CompanyJobCounts } from "@/lib/companyJobCounts";
 import {
@@ -64,13 +66,13 @@ export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) 
 				}
 			/>
 
-			<div className="w-full max-w-7xl mx-auto px-7 md:px-10 lg:px-[150px] pb-20 scroll-mt-4">
+			<Container className="pb-20">
 				<div className="border-b border-gray-200 mb-4"></div>
 				<div className="w-full flex flex-col gap-6">
-					<h2 className="font-bold text-xl">All cap-exempt employers</h2>
+					<h2 className="font-bold text-xl"><UnbrokenTerms>All cap-exempt employers</UnbrokenTerms></h2>
 					<CompanyList companies={matches} jobCounts={jobCounts} />
 				</div>
-			</div>
+			</Container>
 		</>
 	);
 }
