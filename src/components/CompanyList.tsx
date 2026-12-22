@@ -116,7 +116,7 @@ function MobileSummary({ company, jobCount }: CardProps) {
                     <span>{company.h1b_approvals} Approvals ({company.approvals_year})</span>
                 </div>
                 <ExternalLink href={company.careers_url}>
-                    <Button size="sm" className="h-10 px-3 min-[375px]:px-5 text-sm font-semibold shadow-sm">Apply</Button>
+                    <Button className="h-10 px-3 min-[375px]:px-5 text-sm font-semibold shadow-sm">Apply</Button>
                 </ExternalLink>
             </div>
         </div>
@@ -179,7 +179,6 @@ function DesktopSummary({ company, jobCount }: CardProps) {
             <div className={cn(RAIL, "md:row-start-3")}>
                 <ExternalLink href={company.careers_url}>
                     <Button
-                        size="sm"
                         className="h-8 px-4 text-xs font-semibold focus:ring-2 focus:ring-blue-500"
                         aria-label={`Apply to jobs at ${company.name}`}
                     >

@@ -16,9 +16,10 @@ export function PaginationLink({ isActive, ...props }: ButtonProps & { isActive?
         <Button
             type="button"
             aria-current={isActive ? "page" : undefined}
-            variant={isActive ? "outline" : "ghost"}
+            variant={isActive ? "outline" : "text"}
             size="icon"
-            className="w-9 sm:w-10"
+            // Narrower than tall on phones, so the row of page numbers stays short.
+            className="w-9 sm:w-11"
             {...props}
         />
     )
@@ -44,7 +45,7 @@ export function PaginationNext({ className, ...props }: ButtonProps) {
 
 export function PaginationEllipsis() {
     return (
-        <span aria-hidden className="flex h-9 w-6 sm:w-9 items-center justify-center">
+        <span aria-hidden className="flex h-11 w-6 sm:w-9 items-center justify-center">
             <MoreHorizontal className="h-4 w-4" />
             <span className="sr-only">More pages</span>
         </span>

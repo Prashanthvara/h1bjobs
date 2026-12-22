@@ -135,9 +135,9 @@ export function JobCard({ job, logoUrl, today }: { job: Job; logoUrl: string | n
                 <ExternalLink
                     href={job.url ?? ""}
                     onClick={() => trackApply("home")}
-                    fallback={<Button size="sm" className={cn(APPLY, "bg-black")} disabled>Apply</Button>}
+                    fallback={<Button className={cn(APPLY, "bg-black")} disabled>Apply</Button>}
                 >
-                    <Button size="sm" className={cn(APPLY, "bg-black hover:bg-gray-800")}>Apply</Button>
+                    <Button className={cn(APPLY, "bg-black hover:bg-gray-800")}>Apply</Button>
                 </ExternalLink>
             }
         />
@@ -167,7 +167,7 @@ export function SponsoredJobCard({ job }: { job: SponsoredJob }) {
             ))}
             apply={
                 <ExternalLink href={job.url}>
-                    <Button size="sm" className={cn(APPLY, "bg-indigo-700 hover:bg-indigo-800")}>Apply</Button>
+                    <Button className={cn(APPLY, "bg-indigo-700 hover:bg-indigo-800")}>Apply</Button>
                 </ExternalLink>
             }
         />

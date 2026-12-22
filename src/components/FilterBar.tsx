@@ -100,7 +100,6 @@ export function FilterBar({
                         {searchBox("Search...", "flex-1")}
                         <Button
                             variant="outline"
-                            size="sm"
                             className="h-10 px-3 shrink-0 font-medium relative"
                             onClick={() => setMobileOpen(!mobileOpen)}
                         >
@@ -117,8 +116,7 @@ export function FilterBar({
                 {action}
                 {onClear && (
                     <Button
-                        variant="ghost"
-                        size="sm"
+                        variant="text"
                         onClick={onClear}
                         className="text-sm font-medium text-gray-500 hover:text-black h-auto py-1 px-2"
                     >

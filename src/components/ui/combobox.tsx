@@ -92,8 +92,8 @@ export function Combobox({
                     role="combobox"
                     aria-expanded={open}
                     className={cn(
-                        "w-full h-11 justify-start text-left font-normal border-gray-200 shadow-sm",
-                        selected.length === 0 && "text-gray-500",
+                        "w-full justify-start text-left text-base md:text-sm font-normal shadow-sm",
+                        selected.length === 0 && "text-ink-muted",
                         className
                     )}
                 >
@@ -131,13 +131,13 @@ export function Combobox({
                         {options && <CommandGroup>{visible.map((option) => renderItem(option))}</CommandGroup>}
                         {groups.map(({ label, options: [state, ...cities] }) => (
                             <CommandGroup key={label}>
-                                {renderItem(state, "text-xs font-medium text-muted-foreground", multiple ? valuesOf(cities) : undefined)}
+                                {renderItem(state, "text-xs font-medium text-ink-muted", multiple ? valuesOf(cities) : undefined)}
                                 {cities.map((city) => renderItem(city, "pl-4"))}
                             </CommandGroup>
                         ))}
                     </CommandList>
                     {total > visible.length && (
-                        <p className="border-t px-3 py-2 text-xs text-gray-500">
+                        <p className="border-t px-3 py-2 text-xs text-ink-muted">
                             Showing {visible.length} of {total.toLocaleString()}. Type to narrow.
                         </p>
                     )}

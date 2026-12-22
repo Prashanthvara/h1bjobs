@@ -24,6 +24,16 @@
 	--radius-md: calc(var(--radius) - 2px);
 	--radius-lg: var(--radius);
 	--radius-xl: calc(var(--radius) + 4px);
+
+	/* Shared values. A new colour or corner name also goes in lib/utils.ts, so cn() knows it. */
+	--color-ink: #0A0A0A;
+	--color-ink-muted: #4A5565;
+	--color-success: #008236;
+	--radius-control: 8px;
+	--radius-card: 12px;
+	/* 28px, in place of Tailwind's 24px: the text sizes are 12, 14, 16, 18, 20, 28, 36 and 48. */
+	--text-2xl: 1.75rem;
+	--text-2xl--line-height: calc(2.25 / 1.75);
 }
 
 :root {
