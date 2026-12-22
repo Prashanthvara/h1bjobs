@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "./button";
 import { Combobox } from "./combobox";
+import { Command, CommandInput, CommandItem, CommandList } from "./command";
 import { Input } from "./input";
-import { PaginationEllipsis, PaginationLink, PaginationPrevious } from "./pagination";
 import { Select, SelectTrigger } from "./select";
 
 const classesOf = (markup: string) => markup.match(/class="([^"]*)"/)![1].split(" ");
@@ -68,11 +68,20 @@ describe("fields", () => {
     }
 });
 
-describe("page numbers", () => {
-    it("are at least 44px tall", () => {
-        for (const element of [<PaginationLink key="a">2</PaginationLink>, <PaginationPrevious key="b" />]) {
-            expect(classesOf(renderToStaticMarkup(element))).toContain("min-h-11");
-        }
-        expect(classesOf(renderToStaticMarkup(<PaginationEllipsis />))).toContain("h-11");
+describe("the open dropdown", () => {
+    const markup = renderToStaticMarkup(
+        <Command label="Search skills">
+            <CommandInput placeholder="Search skills..." />
+            <CommandList><CommandItem>Python</CommandItem></CommandList>
+        </Command>
+    );
+
+    it("has a search box 44px tall with 16px text on phones", () => {
+        const input = markup.match(/<input[^>]*>/)![0];
+        expect(classesOf(input)).toEqual(expect.arrayContaining(["min-h-11", "text-base", "md:text-sm"]));
+    });
+
+    it("has options 44px tall", () => {
+        expect(classesOf(markup.match(/<div[^>]*cmdk-item[^>]*>/)![0])).toContain("min-h-11");
     });
 });

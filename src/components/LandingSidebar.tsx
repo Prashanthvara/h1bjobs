@@ -59,10 +59,12 @@ export function SponsorshipRecord({ company }: { company: Company }) {
     return (
         <section className="flex flex-col gap-6">
             <h2 className={HEADING}>Sponsorship record</h2>
-            <div>
-                <h3 className="text-base font-semibold"><UnbrokenTerms>Why it&apos;s cap-exempt</UnbrokenTerms></h3>
-                <p className="mt-1.5 text-base text-ink-muted"><UnbrokenTerms>{company.exemptiondetails}</UnbrokenTerms></p>
-            </div>
+            {company.exemptiondetails?.trim() && (
+                <div>
+                    <h3 className="text-base font-semibold"><UnbrokenTerms>Why it&apos;s cap-exempt</UnbrokenTerms></h3>
+                    <p className="mt-1.5 text-base text-ink-muted"><UnbrokenTerms>{company.exemptiondetails}</UnbrokenTerms></p>
+                </div>
+            )}
             <div>
                 <h3 className="border-b border-ink pb-2.5 text-base font-semibold">Roles it has sponsored</h3>
                 <ul>

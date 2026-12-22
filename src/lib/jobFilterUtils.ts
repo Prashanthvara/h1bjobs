@@ -76,10 +76,11 @@ export function isJobDateRange(value: string): value is JobDateRange {
 	return Object.keys(DATE_RANGES).includes(value);
 }
 
-export function getDateRangeOptions(jobs: Job[], today: string): Array<{ value: JobDateRange; label: string }> {
+export function getDateRangeOptions(jobs: Job[], today: string) {
 	return (Object.keys(DATE_RANGES) as JobDateRange[]).map((value) => ({
 		value,
-		label: `${DATE_RANGES[value].label} (${filterJobsByDateRange(value, jobs, today).length.toLocaleString()})`,
+		label: DATE_RANGES[value].label,
+		count: filterJobsByDateRange(value, jobs, today).length,
 	}));
 }
 
@@ -97,6 +98,17 @@ export function filterJobsByDateRange<T extends Pick<Job, "job_posting_date">>(
 export function filterJobsByOrg(org: string | undefined, jobs: Job[]): Job[] {
 	const key = normalizeOrgName(org);
 	return key ? jobs.filter((job) => normalizeOrgName(job.org) === key) : jobs;
+}
+
+/** Home holds only the last 30 days of jobs, so choosing that range is the same as choosing none. */
+export const HOME_DATE_RANGE: JobDateRange = "30d";
+
+/** Returns `current` itself for a no-op change: a new object would re-rank the list and reset its page number. */
+export function changeHomeFilters(current: JobFilterState, change: Partial<JobFilterState>): JobFilterState {
+	const next = { ...current, ...change };
+	if (next.dateRange === HOME_DATE_RANGE) next.dateRange = undefined;
+	const keys = Object.keys(next) as Array<keyof JobFilterState>;
+	return keys.every((key) => current[key] === next[key]) ? current : next;
 }
 
 export type ParsedStateParam =

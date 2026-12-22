@@ -5,6 +5,7 @@ import { Container } from "@/components/Container";
 import { FilterBar } from "@/components/FilterBar";
 import { CompanyList } from "@/components/CompanyList";
 import { UnbrokenTerms } from "@/components/UnbrokenTerms";
+import { Combobox } from "@/components/ui/combobox";
 import type { Company } from "@/lib/companyTypes";
 import type { CompanyJobCounts } from "@/lib/companyJobCounts";
 import {
@@ -36,7 +37,6 @@ export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) 
 	}, [companies, searchQuery, filters]);
 
 	const bind = (key: keyof CompanyFilters) => ({
-		width: "w-[160px]",
 		selected: filters[key] ? [filters[key]] : [],
 		onChange: ([value]: string[]) => setFilters({ ...filters, [key]: value }),
 	});
@@ -45,31 +45,35 @@ export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) 
 
 	return (
 		<>
-			<FilterBar
-				subject="companies"
-				searchPlaceholder="Name or role"
-				searchQuery={searchQuery}
-				onSearchChange={setSearchQuery}
-				filters={[
-					{ placeholder: "Location", noun: "location", groups: locations, ...bind("location") },
-					{ placeholder: "Roles", noun: "role", options: roles, ...bind("role") },
-					{ placeholder: "Department", noun: "department", options: departments, ...bind("department") },
-				]}
-				summary={<div className="font-medium text-black">{`${matches.length} companies`}</div>}
-				onClear={
-					hasActiveFilters
-						? () => {
-							setFilters({});
-							setSearchQuery("");
-						}
-						: undefined
-				}
-			/>
+			<Container className="pb-4">
+				<FilterBar
+					subject="companies"
+					searchLabel="Search companies by name or role"
+					searchPlaceholder="Name or role"
+					searchQuery={searchQuery}
+					onSearchChange={setSearchQuery}
+					filters={
+						<>
+							<Combobox placeholder="Location" noun="location" groups={locations} {...bind("location")} />
+							<Combobox placeholder="Roles" noun="role" options={roles} {...bind("role")} />
+							<Combobox placeholder="Department" noun="department" options={departments} {...bind("department")} />
+						</>
+					}
+					summary={`${matches.length} companies`}
+					onClear={
+						hasActiveFilters
+							? () => {
+								setFilters({});
+								setSearchQuery("");
+							}
+							: undefined
+					}
+				/>
+			</Container>
 
 			<Container className="pb-20">
-				<div className="border-b border-gray-200 mb-4"></div>
 				<div className="w-full flex flex-col gap-6">
-					<h2 className="font-bold text-xl"><UnbrokenTerms>All cap-exempt employers</UnbrokenTerms></h2>
+					<h2 className="text-xl font-bold"><UnbrokenTerms>All cap-exempt employers</UnbrokenTerms></h2>
 					<CompanyList companies={matches} jobCounts={jobCounts} />
 				</div>
 			</Container>

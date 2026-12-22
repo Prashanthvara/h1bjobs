@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Check, ChevronsUpDown, X } from "lucide-react"
+import { Check, ChevronDown, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { FacetGroup, FacetOption } from "@/lib/facets"
 import { getVisibleOptions } from "@/lib/comboboxOptions"
@@ -20,7 +20,6 @@ export interface ComboboxProps {
     onChange: (selected: string[]) => void
     /** Keeps the list open, shows counts, and makes a state row toggle all its cities. */
     multiple?: boolean
-    className?: string
 }
 
 const valuesOf = (options: FacetOption[]) => options.map((option) => option.value)
@@ -33,7 +32,6 @@ export function Combobox({
     selected,
     onChange,
     multiple = false,
-    className,
 }: ComboboxProps) {
     const [open, setOpen] = useState(false)
     const [search, setSearch] = useState("")
@@ -69,10 +67,10 @@ export function Combobox({
             onSelect={() => toggle(values)}
             className={itemClass}
         >
-            <Check className={cn("mr-2 h-4 w-4", allSelected(values) ? "opacity-100" : "opacity-0")} />
+            <Check className={cn("size-4", allSelected(values) ? "opacity-100" : "opacity-0")} />
             {multiple ? <span className="flex-1 truncate">{option.label}</span> : option.label}
             {multiple && option.count !== undefined && (
-                <span className="ml-2 shrink-0 tabular-nums opacity-60">{option.count.toLocaleString()}</span>
+                <span className="ml-2 shrink-0 tabular-nums text-ink-muted">{option.count.toLocaleString()}</span>
             )}
         </CommandItem>
     )
@@ -92,9 +90,8 @@ export function Combobox({
                     role="combobox"
                     aria-expanded={open}
                     className={cn(
-                        "w-full justify-start text-left text-base md:text-sm font-normal shadow-sm",
-                        selected.length === 0 && "text-ink-muted",
-                        className
+                        "w-full justify-start px-3 text-left text-base md:text-sm font-normal",
+                        selected.length === 0 && "text-ink-muted"
                     )}
                 >
                     <div className="flex min-w-0 flex-1 items-center justify-between">
@@ -111,7 +108,7 @@ export function Combobox({
                                     }}
                                 />
                             )}
-                            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                            <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
                         </div>
                     </div>
                 </Button>
@@ -121,6 +118,7 @@ export function Combobox({
                 align="start"
             >
                 <Command
+                    label={`Search ${noun}s`}
                     // getVisibleOptions already searched flat options; cmdk only sees mounted ones.
                     shouldFilter={!options}
                     filter={(value, query) => (value.split("|")[1] ?? "").toLowerCase().includes(query.toLowerCase()) ? 1 : 0}

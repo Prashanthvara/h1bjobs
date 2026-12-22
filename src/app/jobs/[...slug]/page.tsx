@@ -155,7 +155,6 @@ export default async function LandingRoute({ params }: Props) {
 					today={today}
 					addedThisWeek={addedThisWeek}
 					accent={accent}
-					tint={tint}
 				/>
 				{kind === "employer"
 					? company && <SponsorshipRecord company={company} />

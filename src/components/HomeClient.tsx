@@ -9,11 +9,13 @@ import { JobsList } from "@/components/JobsList";
 import { PageHeader } from "@/components/PageHeader";
 import { JobUrlFilters } from "@/components/JobUrlFilters";
 import { useAffinityProfile } from "@/components/useAffinityProfile";
+import { Combobox } from "@/components/ui/combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { resolveHomeAlert } from "@/lib/alerts/homeTarget";
 import type { CompanySummary } from "@/lib/companyTypes";
 import type { Job, JobDateRange, JobFilterState } from "@/lib/jobTypes";
 import {
+	changeHomeFilters,
 	filterJobs,
 	filterJobsByDateRange,
 	formatJobDate,
@@ -22,6 +24,7 @@ import {
 	getJobLocationOptions,
 	getKeywordOptions,
 	getOrgOptions,
+	HOME_DATE_RANGE,
 	parseJobDate,
 	searchJobs,
 } from "@/lib/jobFilterUtils";
@@ -29,7 +32,6 @@ import { hasActiveJobFilters, rankJobs, resolveRankingOptions } from "@/lib/jobR
 import { recordAffinitySignal } from "@/lib/jobAffinity";
 import type { JobUrlFilterValues } from "@/lib/jobUrlFilters";
 import { getLandingPages } from "@/lib/landingPages";
-import { cn } from "@/lib/utils";
 
 interface HomeClientProps {
 	/** From getToday() on the server. Working it out here could disagree with the cached page. */
@@ -57,13 +59,10 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 		? getLandingPages(filterJobsByDateRange("30d", initialJobs, today))
 		: [], [hasFilters, initialJobs, today]);
 
-	// Returning the same object for a no-op change avoids re-ranking, which would reset the page number.
-	const update = useCallback((change: Partial<JobFilterState>) => {
-		setFilters((current) => {
-			const keys = Object.keys(change) as Array<keyof JobFilterState>;
-			return keys.every((key) => current[key] === change[key]) ? current : { ...current, ...change };
-		});
-	}, []);
+	const update = useCallback(
+		(change: Partial<JobFilterState>) => setFilters((current) => changeHomeFilters(current, change)),
+		[]
+	);
 	const setSearch = useCallback((search: string) => update({ search }), [update]);
 	// Both keys are always passed, so navigating to a URL without them clears the filters.
 	const applyUrlFilters = useCallback(
@@ -109,6 +108,11 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 		[filters, pages, rankedJobs.length]
 	);
 
+	const dateRange = filters.dateRange ?? HOME_DATE_RANGE;
+	const clearFilters = hasFilters ? () => setFilters(NO_FILTERS) : undefined;
+	const added = filterJobsByDateRange("24h", searchedJobs, today).length;
+	const latest = Math.max(...searchedJobs.map((job) => parseJobDate(job.job_posting_date)?.getTime() ?? 0));
+
 	return (
 		<>
 			<Suspense fallback={null}>
@@ -122,85 +126,58 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 				<ExploreTabs active="jobs" jobCount={visaJobCount} companyCount={companyCount} />
 			</PageHeader>
 
-			<FilterBar
-				subject="jobs"
-				searchPlaceholder="Search by title, org, or skill..."
-				searchQuery={filters.search}
-				onSearchChange={setSearch}
-				stacked
-				filters={[
-					{
-						placeholder: "Location",
-						noun: "location",
-						width: "w-[160px]",
-						multiple: true,
-						groups: options.locations,
-						selected: filters.locations,
-						onChange: (locations) => {
-							update({ locations });
-							locations.forEach((value) =>
-								recordAffinitySignal("locations", value.slice(value.indexOf(":") + 1))
-							);
-						},
-					},
-					{ placeholder: "Employer", noun: "employer", width: "w-[180px]", ...bind("org") },
-					{ placeholder: "Skills", noun: "skill", width: "w-[160px]", ...bind("keyword") },
-					{ placeholder: "Department", noun: "department", width: "w-[160px]", ...bind("department") },
-				]}
-				extraFilter={(width) => (
-					<Select
-						value={filters.dateRange ?? "any"}
-						onValueChange={(value) =>
-							update({ dateRange: value === "any" ? undefined : (value as JobDateRange) })
-						}
-					>
-						<SelectTrigger className={cn("h-10 w-[150px] border-gray-200 text-sm font-medium", width)}>
-							<SelectValue placeholder="Date posted" />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value="any">Any time</SelectItem>
-							{options.dateRange.map(({ value, label }) => (
-								<SelectItem key={value} value={value}>{label}</SelectItem>
-							))}
-						</SelectContent>
-					</Select>
-				)}
-				summary={<Freshness jobs={searchedJobs} today={today} />}
-				action={
-					<AlertButton
-						resolution={alertResolution}
-						accent="#0A0A0A"
-						onClearFilters={hasFilters ? () => setFilters(NO_FILTERS) : undefined}
-					/>
-				}
-				onClear={hasActiveJobFilters(filters) ? () => setFilters(NO_FILTERS) : undefined}
-			/>
+			<Container className="pb-4">
+				<FilterBar
+					subject="jobs"
+					searchLabel="Search jobs by title, employer or skill"
+					searchPlaceholder="Title, employer or skill"
+					searchQuery={filters.search}
+					onSearchChange={setSearch}
+					filters={
+						<>
+							<Combobox
+								placeholder="Location"
+								noun="location"
+								multiple
+								groups={options.locations}
+								selected={filters.locations}
+								onChange={(locations) => {
+									update({ locations });
+									locations.forEach((value) =>
+										recordAffinitySignal("locations", value.slice(value.indexOf(":") + 1))
+									);
+								}}
+							/>
+							<Combobox placeholder="Employer" noun="employer" {...bind("org")} />
+							<Combobox placeholder="Skills" noun="skill" {...bind("keyword")} />
+							<Combobox placeholder="Department" noun="department" {...bind("department")} />
+							<Select value={dateRange} onValueChange={(value) => update({ dateRange: value as JobDateRange })}>
+								{/* Any narrower would cut off "Last 24 hours" on tablets. */}
+								<SelectTrigger aria-label="Date posted" className="md:min-w-34!">
+									<SelectValue>{options.dateRange.find(({ value }) => value === dateRange)?.label}</SelectValue>
+								</SelectTrigger>
+								<SelectContent>
+									{options.dateRange.map(({ value, label, count }) => (
+										<SelectItem key={value} value={value}>{`${label} (${count.toLocaleString("en-US")})`}</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						</>
+					}
+					summary={added > 0 && <span className="text-success">{added} added yesterday</span>}
+					detail={latest > 0 && `Updated ${formatJobDate(new Date(latest))}`}
+					action={<AlertButton resolution={alertResolution} accent="#0A0A0A" onClearFilters={clearFilters} />}
+					onClear={clearFilters}
+				/>
+			</Container>
 
-			<section id="jobs" aria-labelledby="jobs-heading" className="scroll-mt-4">
+			<section id="jobs" aria-labelledby="jobs-heading" className="scroll-mt-20">
 				<Container className="pb-20">
 					<h2 id="jobs-heading" className="sr-only">Jobs</h2>
-					<div className="border-b border-gray-200 mb-4"></div>
 					<JobsList jobs={rankedJobs} companies={companies} today={today} />
 				</Container>
 			</section>
 			{browse}
 		</>
-	);
-}
-
-function Freshness({ jobs, today }: { jobs: Job[]; today: string }) {
-	const added = filterJobsByDateRange("24h", jobs, today).length;
-	const latest = Math.max(...jobs.map((job) => parseJobDate(job.job_posting_date)?.getTime() ?? 0));
-
-	return (
-		<div className="flex flex-col gap-x-1.5 font-medium text-black sm:flex-row sm:items-center">
-			{added > 0 && (
-				<>
-					<span className="text-green-700">{added} added yesterday</span>
-					<span aria-hidden className="hidden text-gray-300 sm:inline">·</span>
-				</>
-			)}
-			{latest > 0 && <span className="text-gray-500">Updated {formatJobDate(new Date(latest))}</span>}
-		</div>
 	);
 }

@@ -9,5 +9,9 @@ export const COMPANY_SUMMARY_COLUMNS = ["name", "logo_url"] as const;
 
 type Column = (typeof COMPANY_COLUMNS)[number];
 
-export type Company = Record<Exclude<Column, "h1b_approvals">, string> & { h1b_approvals: number };
+export type Company = Record<Exclude<Column, "h1b_approvals" | "exemptiondetails">, string> & {
+	h1b_approvals: number;
+	/** Null or empty until someone writes it. */
+	exemptiondetails: string | null;
+};
 export type CompanySummary = Pick<Company, (typeof COMPANY_SUMMARY_COLUMNS)[number]>;

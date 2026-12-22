@@ -1,0 +1,44 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { Company } from "@/lib/companyTypes";
+import { CompanyDetails, CompanyList } from "./CompanyList";
+import { SponsorshipRecord } from "./LandingSidebar";
+
+const company = (exemptiondetails: string | null): Company => ({
+    id: "1", name: "Yale", location: "New Haven, CT", h1b_approvals: 5, approvals_year: "FY2024", website: "", careers_url: "https://yale.edu",
+    linkedin_url: "", x_url: "", instagram_url: "", logo_url: "", exemptiondetails, tags: "Education", jobtitles: "Analyst", department: "Research", source: "",
+});
+const textOf = (markup: string) => markup.replaceAll(/<[^>]*>/g, "").replaceAll("&#x27;", "'");
+
+describe.each([
+    ["sidebar", SponsorshipRecord, "Why it's cap-exempt"],
+    ["expanded employer card", CompanyDetails, "Why This Employer is H-1B Cap-Exempt"],
+])("the %s", (_, Section, heading) => {
+    it("explains the exemption without splitting its terms", () => {
+        const markup = renderToStaticMarkup(<Section company={company("A cap-exempt university.")} />);
+        expect(textOf(markup)).toContain(heading);
+        expect(textOf(markup)).toContain("A cap-exempt university.");
+        expect(markup).toContain('<span class="whitespace-nowrap">cap-exempt</span> university.');
+    });
+
+    it.each([null, "", " "])("leaves the block out when the text is %j", (text) => {
+        const markup = textOf(renderToStaticMarkup(<Section company={company(text)} />));
+        expect(markup).not.toContain(heading);
+        expect(markup).toContain("Analyst");
+    });
+});
+
+describe("the employer list", () => {
+    it("says so when nothing matches", () => {
+        expect(renderToStaticMarkup(<CompanyList companies={[]} jobCounts={{}} />)).toContain("No companies match");
+    });
+
+    it("has one closed, 44px tall Read More button per employer", () => {
+        const markup = renderToStaticMarkup(<CompanyList companies={[company(null)]} jobCounts={{}} />);
+        const triggers = markup.match(/<button[^>]*aria-expanded="false"[^>]*>/g)!;
+        expect(triggers).toHaveLength(1);
+        expect(triggers[0]).toMatch(/\bmin-h-11\b/);
+        // Its own heading would sit in the outline beside the employer's name.
+        expect(textOf(markup.match(/<h\d.*?<\/h\d>/g)!.join(""))).toBe("YaleYale");
+    });
+});

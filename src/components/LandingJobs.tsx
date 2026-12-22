@@ -2,13 +2,14 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Search, SlidersHorizontal } from "lucide-react";
 import { AlertButton } from "@/components/alerts/AlertButton";
+import { FilterBar } from "@/components/FilterBar";
 import { JobCard } from "@/components/JobCard";
-import { getPageLinks, PAGE_SIZE } from "@/components/JobsList";
+import { NoMatches } from "@/components/NoMatches";
 import { Button } from "@/components/ui/button";
-import { Combobox, type ComboboxProps } from "@/components/ui/combobox";
-import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
+import { Pager } from "@/components/ui/pagination";
+import { usePagedList } from "@/components/usePagedList";
 import { resolveLandingAlert, type AlertResolution } from "@/lib/alerts/homeTarget";
 import { stateCodeForName, stateNameForCode } from "@/lib/facets";
 import {
@@ -23,7 +24,6 @@ import {
 } from "@/lib/jobFilterUtils";
 import type { Job, JobFilterState } from "@/lib/jobTypes";
 import type { LandingPage } from "@/lib/landingPages";
-import { cn } from "@/lib/utils";
 
 const NO_FILTERS: JobFilterState = { locations: [], search: "" };
 
@@ -58,15 +58,12 @@ interface LandingJobsProps {
     today: string;
     addedThisWeek: number;
     accent: string;
-    tint: string;
 }
 
-export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWeek, accent, tint }: LandingJobsProps) {
+export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWeek, accent }: LandingJobsProps) {
     const { kind, path, name } = page;
     const [filters, setFilters] = useState(NO_FILTERS);
     const [invalidStateParam, setInvalidStateParam] = useState<string | null>(null);
-    const [pageNumber, setPageNumber] = useState(1);
-    const [filtersOpen, setFiltersOpen] = useState(false);
     const lastUrlStateKey = useRef<string | null>(null);
     const pageStateCode = kind === "state" ? stateCodeForName(name) : null;
 
@@ -86,7 +83,6 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
                     current.locations.length > 0 ? { ...current, locations: [] } : current
                 );
             }
-            setPageNumber(1);
             return;
         }
 
@@ -97,13 +93,11 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
                     current.locations.length > 0 ? { ...current, locations: [] } : current
                 );
             }
-            setPageNumber(1);
             return;
         }
 
         if (kind === "state") {
             setInvalidStateParam(parsed.code === pageStateCode ? null : parsed.code);
-            setPageNumber(1);
             return;
         }
 
@@ -114,19 +108,18 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
                 ? current
                 : { ...current, locations: [locationValue] }
         );
-        setPageNumber(1);
     }, [kind, pageStateCode]);
 
-    const update = (change: Partial<JobFilterState>) => {
-        setFilters((current) => ({ ...current, ...change }));
-        setPageNumber(1);
-    };
+    const update = (change: Partial<JobFilterState>) => setFilters((current) => ({ ...current, ...change }));
+    const setSearch = useCallback(
+        (search: string) => setFilters((current) => (current.search === search ? current : { ...current, search })),
+        []
+    );
 
     const clearAllFilters = () => {
         setFilters({ ...NO_FILTERS, org: undefined, department: undefined });
         setInvalidStateParam(null);
         lastUrlStateKey.current = "";
-        setPageNumber(1);
         setUrlStateParam(null);
     };
 
@@ -153,8 +146,7 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
         Boolean(filters.department) ||
         Boolean(filters.org) ||
         Boolean(filters.search);
-    const filtered = hasActiveFilters || matches.length !== jobs.length;
-    const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
+    const { page: pageNumber, pageCount, items, goToPage } = usePagedList(matches);
     const newest = jobs.map((job) => job.job_posting_date ?? "").sort().at(-1);
 
     const alertResolution = useMemo<AlertResolution>(() => {
@@ -176,36 +168,28 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
         return resolveLandingAlert(page, filters, alertPages ?? [page], { matchCount: matches.length });
     }, [alertPages, filters, invalidStateParam, kind, matches.length, name, page]);
 
-    const goTo = (next: number) => {
-        setPageNumber(next);
-        document.getElementById("jobs")?.scrollIntoView({ behavior: "smooth" });
-    };
-
     const renderControl = ({ key, ...props }: (typeof controls)[number]) => {
         const value = filters[key];
-        const combobox: ComboboxProps = {
-            ...props,
-            selected: Array.isArray(value) ? value : value ? [value] : [],
-            onChange: (next) => {
-                if (key === "locations") {
-                    setInvalidStateParam(null);
-                    const nextCode = next.length === 1 && next[0].startsWith("state:")
-                        ? next[0].slice("state:".length).toUpperCase()
-                        : null;
-                    lastUrlStateKey.current = nextCode ? `v:${nextCode}` : "";
-                    setUrlStateParam(nextCode);
-                    update({ locations: next });
-                } else {
-                    update({ [key]: next[0] });
-                }
-            },
+        const selected = Array.isArray(value) ? value : value ? [value] : [];
+        const onChange = (next: string[]) => {
+            if (key === "locations") {
+                setInvalidStateParam(null);
+                const nextCode = next.length === 1 && next[0].startsWith("state:")
+                    ? next[0].slice("state:".length).toUpperCase()
+                    : null;
+                lastUrlStateKey.current = nextCode ? `v:${nextCode}` : "";
+                setUrlStateParam(nextCode);
+                update({ locations: next });
+            } else {
+                update({ [key]: next[0] });
+            }
         };
-        return <Combobox key={key} {...combobox} className="h-[46px] xl:h-11 xl:w-[150px] rounded-lg border-gray-300 text-[15px] font-medium text-[#0A0A0A] shadow-none" />;
+        return <Combobox key={key} {...props} selected={selected} onChange={onChange} />;
     };
 
     const countLabel = invalidStateParam !== null
         ? "0 jobs match"
-        : filtered
+        : hasActiveFilters
             ? kind === "field" && singleStateName && !filters.org && !filters.search
                 ? `${matches.length.toLocaleString("en-US")} ${name.toLowerCase()} ${matches.length === 1 ? "job" : "jobs"} in ${singleStateName}`
                 : `${matches.length.toLocaleString("en-US")} ${matches.length === 1 ? "job matches" : "jobs match"}`
@@ -218,113 +202,58 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
                 <LandingStateParamSync onStateParam={handleStateParam} />
             </Suspense>
 
-            <div role="search" aria-label="Filter jobs" className="flex flex-wrap xl:flex-nowrap gap-2">
-                <div className="relative flex-1">
-                    <Search aria-hidden className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
-                    <Input
-                        aria-label="Search by title or skill"
-                        placeholder="Title or skill"
-                        value={filters.search}
-                        onChange={(event) => update({ search: event.target.value })}
-                        // 16px on phones: iOS zooms the page when a smaller field is focused.
-                        className="h-[46px] xl:h-11 rounded-lg border-gray-300 pl-10 text-base xl:text-[15px] placeholder:text-gray-600"
+            <FilterBar
+                subject="jobs"
+                searchLabel="Search jobs by title or skill"
+                searchPlaceholder="Title or skill"
+                searchQuery={filters.search}
+                onSearchChange={setSearch}
+                filters={controls.map(renderControl)}
+                summary={countLabel}
+                detail={!hasActiveFilters && newest && `Newest ${formatShortDate(newest)}`}
+                action={
+                    <AlertButton
+                        pagePath={`/jobs/${page.path}`}
+                        resolution={alertResolution}
+                        accent={accent}
+                        onClearFilters={hasActiveFilters ? clearAllFilters : undefined}
                     />
-                </div>
-                <Button
-                    variant="outline"
-                    aria-expanded={filtersOpen}
-                    onClick={() => setFiltersOpen(!filtersOpen)}
-                    className="h-[46px] rounded-lg border-gray-300 text-base xl:hidden"
-                >
-                    <SlidersHorizontal aria-hidden className="mr-1.5 size-4" />
-                    Filters
-                </Button>
-                <div className={cn("w-full xl:w-auto flex-col xl:flex-row gap-2 xl:flex", filtersOpen ? "flex" : "hidden")}>
-                    {controls.map(renderControl)}
-                </div>
-            </div>
+                }
+                onClear={hasActiveFilters ? clearAllFilters : undefined}
+            />
 
-            <div className="mt-4 xl:mt-5 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-[15px] leading-5">
-                <div className="flex min-w-0 flex-1 flex-col items-start gap-x-4 sm:flex-row sm:items-center sm:justify-between">
-                    <p aria-live="polite" className="font-semibold text-[#0A0A0A]">
-                        {countLabel}
-                    </p>
-                    {filtered ? (
-                        <button type="button" onClick={clearAllFilters} className="py-2 font-semibold hover:underline" style={{ color: accent }}>
-                            Clear filters
-                        </button>
-                    ) : (
-                        newest && <p className="text-gray-600">Newest {formatShortDate(newest)}</p>
-                    )}
-                </div>
-                <AlertButton pagePath={`/jobs/${page.path}`} resolution={alertResolution} accent={accent} onClearFilters={hasActiveFilters ? clearAllFilters : undefined} />
-            </div>
-
-            {invalidStateParam !== null ? (
-                <div role="alert" className="mt-5 rounded-xl border border-amber-300 bg-amber-50 px-5 py-8 text-center text-[15px] text-amber-950">
-                    <p className="font-semibold">
-                        {invalidStateParam
-                            ? kind === "state"
-                                ? `State filter "${invalidStateParam}" doesn't match this ${name} page.`
-                                : `Unknown state filter "${invalidStateParam}".`
-                            : "Missing state value in the URL filter."}
-                    </p>
-                    <p className="mt-1 text-amber-900">
-                        No jobs are shown so unrelated results aren&apos;t mixed in.
-                    </p>
-                    <button type="button" onClick={clearAllFilters} className="mt-3 min-h-11 font-semibold underline" style={{ color: accent }}>
-                        Clear filters
-                    </button>
-                </div>
-            ) : matches.length === 0 ? (
-                <p className="mt-5 rounded-xl border border-[#E8E8E8] px-5 py-12 text-center text-[15px] text-gray-600">
-                    No jobs match. Try a broader search or clear your filters.
-                </p>
-            ) : (
-                <ul className="mt-4 xl:mt-5 flex flex-col gap-2.5">
-                    {matches.slice((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE).map((job) => (
-                        <JobCard
-                            key={job.job_id}
-                            job={job}
-                            logoUrl={logos[job.org ?? ""] ?? null}
-                            today={today}
-                            source={`jobs/${path}`}
-                            showEmployer={kind !== "employer"}
-                            showField={kind !== "field"}
-                        />
-                    ))}
-                </ul>
-            )}
-
-            {pageCount > 1 && (
-                <nav aria-label="Pages of jobs" className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[15px]">
-                    <ol className="flex items-center gap-1">
-                        {getPageLinks(pageNumber, pageCount).map((link, index) => (
-                            <li key={`${link}-${index}`}>
-                                {link === null ? (
-                                    <span aria-hidden className="flex w-5 sm:w-6 justify-center text-gray-600">…</span>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        aria-label={`Page ${link}`}
-                                        aria-current={link === pageNumber ? "page" : undefined}
-                                        onClick={() => goTo(link)}
-                                        className={cn("size-9 sm:size-10 rounded-lg text-[#0A0A0A]", link === pageNumber ? "font-bold" : "font-medium hover:bg-gray-100")}
-                                        style={link === pageNumber ? { backgroundColor: tint } : undefined}
-                                    >
-                                        {link}
-                                    </button>
-                                )}
-                            </li>
+            <div className="mt-4 flex flex-col gap-4">
+                {invalidStateParam !== null ? (
+                    <div role="alert" className="rounded-card border border-amber-200 bg-amber-50 px-5 py-8 text-center text-base text-ink">
+                        <p className="font-semibold">
+                            {invalidStateParam
+                                ? kind === "state"
+                                    ? `State filter "${invalidStateParam}" doesn't match this ${name} page.`
+                                    : `Unknown state filter "${invalidStateParam}".`
+                                : "Missing state value in the URL filter."}
+                        </p>
+                        <p className="mt-1">No jobs are shown so unrelated results aren&apos;t mixed in.</p>
+                        <Button variant="outline" onClick={clearAllFilters} className="mt-4">Clear filters</Button>
+                    </div>
+                ) : matches.length === 0 ? (
+                    <NoMatches subject="jobs" />
+                ) : (
+                    <ul className="flex flex-col gap-2.5">
+                        {items.map((job) => (
+                            <JobCard
+                                key={job.job_id}
+                                job={job}
+                                logoUrl={logos[job.org ?? ""] ?? null}
+                                today={today}
+                                source={`jobs/${path}`}
+                                showEmployer={kind !== "employer"}
+                                showField={kind !== "field"}
+                            />
                         ))}
-                    </ol>
-                    {pageNumber < pageCount && (
-                        <button type="button" onClick={() => goTo(pageNumber + 1)} className="h-11 font-semibold hover:underline" style={{ color: accent }}>
-                            Next page
-                        </button>
-                    )}
-                </nav>
-            )}
+                    </ul>
+                )}
+                <Pager page={pageNumber} pageCount={pageCount} onChange={goToPage} />
+            </div>
         </section>
     );
 }

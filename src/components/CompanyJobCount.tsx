@@ -3,13 +3,12 @@ import type { CompanyJobCount as CompanyJobCountValue } from "@/lib/companyJobCo
 
 interface CompanyJobCountProps {
     count?: CompanyJobCountValue;
-    className?: string;
 }
 
-export function CompanyJobCount({ count, className = "" }: CompanyJobCountProps) {
+export function CompanyJobCount({ count }: CompanyJobCountProps) {
     if (!count) {
         return (
-            <span className={`text-sm text-gray-400 ${className}`}>No recent openings</span>
+            <span className="text-sm text-ink-muted">No recent openings</span>
         );
     }
 
@@ -19,18 +18,18 @@ export function CompanyJobCount({ count, className = "" }: CompanyJobCountProps)
     return (
         <Link
             href={`/jobs/${count.path}`}
-            className={`group inline-flex items-baseline gap-1.5 text-sm whitespace-nowrap ${className}`}
+            className="group inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-sm"
             aria-label={`View ${openLabel} at ${count.org}`}
         >
             <span
-                className="self-center h-1.5 w-1.5 shrink-0 rounded-full bg-green-500 ring-3 ring-green-500/20"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-green-500 ring-3 ring-green-500/20"
                 aria-hidden="true"
             />
-            <span className="font-semibold text-green-700 group-hover:underline">{openLabel}</span>
+            <span className="font-semibold text-success group-hover:underline">{openLabel}</span>
             {count.recent > 0 && (
                 <>
-                    <span className="text-gray-300" aria-hidden="true">·</span>
-                    <span className="text-gray-500">{recentLabel}</span>
+                    <span className="text-ink-muted" aria-hidden="true">·</span>
+                    <span className="text-ink-muted">{recentLabel}</span>
                 </>
             )}
         </Link>

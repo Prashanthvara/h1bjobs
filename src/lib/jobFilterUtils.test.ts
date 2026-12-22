@@ -48,10 +48,10 @@ describe("dropdown options", () => {
 		const dated = ["2026-12-15", "2026-12-14", "2026-12-13", "2026-12-09", "2026-12-08", "2026-11-16", "2026-11-15", null].map(
 			(job_posting_date) => job({ job_posting_date })
 		);
-		expect(getDateRangeOptions(dated, today).map((option) => option.label)).toEqual([
-			"Last 24 hours (2)",
-			"Last 7 days (4)",
-			"Last 30 days (6)",
+		expect(getDateRangeOptions(dated, today)).toEqual([
+			{ value: "24h", label: "Last 24 hours", count: 2 },
+			{ value: "7d", label: "Last 7 days", count: 4 },
+			{ value: "30d", label: "Last 30 days", count: 6 },
 		]);
 	});
 });

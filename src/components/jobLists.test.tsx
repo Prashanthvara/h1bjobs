@@ -26,7 +26,7 @@ const cardsIn = (markup: string) =>
 const home = cardsIn(renderToStaticMarkup(<JobsList jobs={[job]} companies={[]} today={today} />));
 const landing = (kind: LandingPage["kind"], path: string) =>
     cardsIn(renderToStaticMarkup(
-        <LandingJobs page={{ kind, path, name: "Name", count: 1 }} jobs={[job]} logos={{ "Yale University": "/logos/yale.png" }} today={today} addedThisWeek={1} accent="#0A0A0A" tint="#ECECEF" />
+        <LandingJobs page={{ kind, path, name: "Name", count: 1 }} jobs={[job]} logos={{ "Yale University": "/logos/yale.png" }} today={today} addedThisWeek={1} accent="#0A0A0A" />
     ));
 
 describe("the lists of job cards", () => {
@@ -44,5 +44,13 @@ describe("the lists of job cards", () => {
     it("hide what the page is already about", () => {
         expect(landing("field", "research")[0].props).toMatchObject({ source: "jobs/research", showEmployer: true, showField: false });
         expect(landing("employer", "at/yale")[0].props).toMatchObject({ source: "jobs/at/yale", showEmployer: false, showField: true });
+    });
+
+    it("show a shared message when nothing matches", () => {
+        const empty = renderToStaticMarkup(<JobsList jobs={[]} companies={[]} today={today} />);
+        expect(empty).toContain("No jobs match");
+        expect(renderToStaticMarkup(
+            <LandingJobs page={{ kind: "field", path: "research", name: "Research", count: 0 }} jobs={[]} logos={{}} today={today} addedThisWeek={0} accent="#0A0A0A" />
+        )).toContain(empty);
     });
 });
