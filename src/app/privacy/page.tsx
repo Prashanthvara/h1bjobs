@@ -3,8 +3,9 @@ import { Container } from "@/components/Container";
 import { PageHeader } from "@/components/PageHeader";
 import { UnbrokenTerms } from "@/components/UnbrokenTerms";
 import { buttonVariants } from "@/components/ui/button";
+import { SITE_NAME } from "@/lib/copy";
 
-export const metadata = { title: "Job alert privacy | H1B Cap Exempt Jobs" };
+export const metadata = { title: `Job alert privacy | ${SITE_NAME}` };
 
 export default function PrivacyPage() {
 	return (
@@ -19,7 +20,7 @@ export default function PrivacyPage() {
 				<p>Use “Change your alert” in an alert email to remove individual alerts. Unsubscribe stops all alerts immediately, although an email already in transit may arrive. We delete unsubscribed accounts and their delivery history after 30 days unless you sign up again.</p>
 				<p>
 					<UnbrokenTerms>
-						After a bounce or complaint, we keep your address on a suppression list to prevent future sends. For help or deletion requests, reply to a job alert or write to H1B Cap-Exempt Jobs, 70 N Gould St, Sheridan, WY 82801.
+						{`After a bounce or complaint, we keep your address on a suppression list to prevent future sends. For help or deletion requests, reply to a job alert or write to ${SITE_NAME}, 70 N Gould St, Sheridan, WY 82801.`}
 					</UnbrokenTerms>
 				</p>
 				<div className="pt-4">

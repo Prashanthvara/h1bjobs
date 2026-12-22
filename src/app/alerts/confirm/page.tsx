@@ -8,9 +8,11 @@ import { dbConfig } from "@/lib/alerts/config";
 import { createAlertsDb } from "@/lib/alerts/db";
 import { hashToken } from "@/lib/alerts/tokens";
 import { pageUrl } from "@/lib/alerts/target";
+import { SITE_NAME } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: `Confirm your alert | ${SITE_NAME}` };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

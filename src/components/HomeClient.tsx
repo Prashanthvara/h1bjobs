@@ -13,6 +13,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { resolveHomeAlert } from "@/lib/alerts/homeTarget";
 import type { CompanySummary } from "@/lib/companyTypes";
+import { TERMS } from "@/lib/copy";
 import type { Job, JobDateRange, JobFilterState } from "@/lib/jobTypes";
 import {
 	changeHomeFilters,
@@ -120,8 +121,8 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 			</Suspense>
 
 			<PageHeader
-				title="Your Alternative Path to H1B Sponsorship"
-				intro="Bring your skills to America's top universities, research institutes, and non-profits. Get your H1B sponsored while making a real-world impact."
+				title="Your Alternative Path to H-1B Sponsorship"
+				intro="Bring your skills to America's top universities, research institutes, and non-profits. Get your H-1B sponsored while making a real-world impact."
 			>
 				<ExploreTabs active="jobs" jobCount={visaJobCount} companyCount={companyCount} />
 			</PageHeader>
@@ -148,9 +149,9 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 									);
 								}}
 							/>
-							<Combobox placeholder="Employer" noun="employer" {...bind("org")} />
+							<Combobox {...TERMS.employer} {...bind("org")} />
 							<Combobox placeholder="Skills" noun="skill" {...bind("keyword")} />
-							<Combobox placeholder="Department" noun="department" {...bind("department")} />
+							<Combobox {...TERMS.field} {...bind("department")} />
 							<Select value={dateRange} onValueChange={(value) => update({ dateRange: value as JobDateRange })}>
 								{/* Any narrower would cut off "Last 24 hours" on tablets. */}
 								<SelectTrigger aria-label="Date posted" className="md:min-w-34!">

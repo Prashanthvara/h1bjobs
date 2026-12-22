@@ -4,7 +4,6 @@ import { Container } from "@/components/Container";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = {
-	title: "Email alerts | H1B Cap Exempt Jobs",
 	robots: { index: false, follow: false },
 };
 

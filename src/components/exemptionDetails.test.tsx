@@ -30,7 +30,7 @@ describe.each([
 
 describe("the employer list", () => {
     it("says so when nothing matches", () => {
-        expect(renderToStaticMarkup(<CompanyList companies={[]} jobCounts={{}} />)).toContain("No companies match");
+        expect(renderToStaticMarkup(<CompanyList companies={[]} jobCounts={{}} />)).toContain("No employers match");
     });
 
     it("has one closed, 44px tall Read More button per employer", () => {
@@ -40,5 +40,17 @@ describe("the employer list", () => {
         expect(triggers[0]).toMatch(/\bmin-h-11\b/);
         // Its own heading would sit in the outline beside the employer's name.
         expect(textOf(markup.match(/<h\d.*?<\/h\d>/g)!.join(""))).toBe("YaleYale");
+    });
+});
+
+describe("an employer card's approvals", () => {
+    const approvalsOn = (h1b_approvals: number) => {
+        const markup = renderToStaticMarkup(<CompanyList companies={[{ ...company(null), h1b_approvals, approvals_year: "2025" }]} jobCounts={{}} />);
+        return [...textOf(markup).matchAll(/[\d,]+ (?:H-1B )?[Aa]pprovals? \(\d+\)/g)].map(([found]) => found);
+    };
+
+    it("reads the same on phones and desktop", () => {
+        expect(approvalsOn(1234)).toEqual(["1,234 H-1B approvals (2025)", "1,234 H-1B approvals (2025)"]);
+        expect(approvalsOn(1)).toEqual(["1 H-1B approval (2025)", "1 H-1B approval (2025)"]);
     });
 });

@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { SponsorshipFaq } from "@/components/SponsorshipFaq";
 import { UnbrokenTerms } from "@/components/UnbrokenTerms";
 import { departmentStyle } from "@/lib/departmentColors";
+import { countLabel } from "@/lib/copy";
 import { findLogo } from "@/lib/findLogo";
 import { filterJobsByDateRange } from "@/lib/jobFilterUtils";
 import { rankJobs, resolveRankingOptions } from "@/lib/jobRanking";
@@ -80,12 +81,12 @@ function copyFor({ kind, name }: LandingPage) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const { page, employers } = await loadPage((await params).slug.join("/"));
 	const { heading, title, intro } = copyFor(page);
-	const from = page.kind === "employer" ? "" : ` from ${employers.length} ${employers.length === 1 ? "employer" : "employers"}`;
+	const from = page.kind === "employer" ? "" : ` from ${countLabel(employers.length, "employer", "employers")}`;
 	return {
 		...routeMetadata({
 			title,
 			socialTitle: heading,
-			description: `${page.count.toLocaleString("en-US")} recent openings${from}. ${intro}`,
+			description: `${countLabel(page.count, "recent opening", "recent openings")}${from}. ${intro}`,
 			path: `/jobs/${page.path}`,
 		}),
 		...(page.count < MIN_INDEXED_JOBS && { robots: { index: false, follow: true } }),

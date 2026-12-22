@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { CompanyJobCount as CompanyJobCountValue } from "@/lib/companyJobCounts";
+import { countLabel } from "@/lib/copy";
 
 interface CompanyJobCountProps {
     count?: CompanyJobCountValue;
@@ -12,7 +13,7 @@ export function CompanyJobCount({ count }: CompanyJobCountProps) {
         );
     }
 
-    const openLabel = `${count.open.toLocaleString("en-US")} open ${count.open === 1 ? "job" : "jobs"}`;
+    const openLabel = countLabel(count.open, "open job", "open jobs");
     const recentLabel = `${count.recent.toLocaleString("en-US")} added this week`;
 
     return (

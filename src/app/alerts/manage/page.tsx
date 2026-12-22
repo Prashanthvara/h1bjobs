@@ -4,9 +4,11 @@ import { buttonVariants } from "@/components/ui/button";
 import { linkConfig } from "@/lib/alerts/config";
 import { createAlertsDb } from "@/lib/alerts/db";
 import { verifyManageToken } from "@/lib/alerts/tokens";
+import { SITE_NAME } from "@/lib/copy";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: `Manage your alerts | ${SITE_NAME}` };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
+import { SITE_NAME } from "@/lib/copy";
 
 export default function manifest(): MetadataRoute.Manifest {
 	return {
-		name: "H1B Cap Exempt Jobs",
+		name: SITE_NAME,
 		short_name: "H1B Jobs",
 		description:
 			"Discover visa-sponsored roles at cap-exempt universities, research institutes, and non-profits.",

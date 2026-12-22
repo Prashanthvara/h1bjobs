@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Pager } from "@/components/ui/pagination";
 import { usePagedList } from "@/components/usePagedList";
+import { countLabel, TERMS } from "@/lib/copy";
 import { resolveLandingAlert, type AlertResolution } from "@/lib/alerts/homeTarget";
 import { stateCodeForName, stateNameForCode } from "@/lib/facets";
 import {
@@ -126,9 +127,9 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
     const { matches, controls } = useMemo(() => {
         const searched = searchJobs(jobs, filters.search);
         const without = (key: keyof JobFilterState) => filterJobs(searched, filters, key);
-        const field = { key: "department" as const, placeholder: "Field", noun: "field", options: getDepartmentOptions(without("department")) };
+        const field = { key: "department" as const, ...TERMS.field, options: getDepartmentOptions(without("department")) };
         const location = { key: "locations" as const, placeholder: "Location", noun: "location", multiple: true, groups: getJobLocationOptions(without("locations")) };
-        const employer = { key: "org" as const, placeholder: "Employer", noun: "employer", options: getOrgOptions(without("org")) };
+        const employer = { key: "org" as const, ...TERMS.employer, options: getOrgOptions(without("org")) };
         return {
             matches: invalidStateParam !== null ? [] : filterJobs(searched, filters),
             // A page about one field doesn't need a field filter, and so on.
@@ -187,12 +188,12 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
         return <Combobox key={key} {...props} selected={selected} onChange={onChange} />;
     };
 
-    const countLabel = invalidStateParam !== null
+    const summary = invalidStateParam !== null
         ? "0 jobs match"
         : hasActiveFilters
             ? kind === "field" && singleStateName && !filters.org && !filters.search
-                ? `${matches.length.toLocaleString("en-US")} ${name.toLowerCase()} ${matches.length === 1 ? "job" : "jobs"} in ${singleStateName}`
-                : `${matches.length.toLocaleString("en-US")} ${matches.length === 1 ? "job matches" : "jobs match"}`
+                ? `${countLabel(matches.length, `${name.toLowerCase()} job`, `${name.toLowerCase()} jobs`)} in ${singleStateName}`
+                : countLabel(matches.length, "job matches", "jobs match")
             : `${addedThisWeek.toLocaleString("en-US")} added this week`;
 
     return (
@@ -209,7 +210,7 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
                 searchQuery={filters.search}
                 onSearchChange={setSearch}
                 filters={controls.map(renderControl)}
-                summary={countLabel}
+                summary={summary}
                 detail={!hasActiveFilters && newest && `Newest ${formatShortDate(newest)}`}
                 action={
                     <AlertButton

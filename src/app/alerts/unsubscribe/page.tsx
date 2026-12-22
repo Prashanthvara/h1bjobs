@@ -3,8 +3,10 @@ import { PageHeader } from "@/components/PageHeader";
 import { buttonVariants } from "@/components/ui/button";
 import { linkConfig } from "@/lib/alerts/config";
 import { verifyUnsubscribeToken } from "@/lib/alerts/tokens";
+import { SITE_NAME } from "@/lib/copy";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: `Unsubscribe | ${SITE_NAME}` };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

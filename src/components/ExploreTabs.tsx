@@ -1,6 +1,7 @@
 "use client"
 
 import Link, { useLinkStatus } from "next/link";
+import { TERMS } from "@/lib/copy";
 
 /** useLinkStatus only works inside the <Link> it reports on. */
 function PendingHint() {
@@ -22,7 +23,7 @@ const TAB_BASE =
 export function ExploreTabs({ active, jobCount, companyCount }: ExploreTabsProps) {
 	const tabs = [
 		{ key: "jobs" as const, href: "/", label: "Jobs", count: jobCount },
-		{ key: "companies" as const, href: "/companies", label: "Companies", count: companyCount },
+		{ key: "companies" as const, href: "/companies", label: TERMS.employers, count: companyCount },
 	];
 
 	return (

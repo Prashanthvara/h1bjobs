@@ -8,6 +8,7 @@ import { UnbrokenTerms } from "@/components/UnbrokenTerms";
 import { Combobox } from "@/components/ui/combobox";
 import type { Company } from "@/lib/companyTypes";
 import type { CompanyJobCounts } from "@/lib/companyJobCounts";
+import { countLabel, TERMS } from "@/lib/copy";
 import {
 	filterCompanies,
 	getCompanyLocationOptions,
@@ -47,8 +48,8 @@ export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) 
 		<>
 			<Container className="pb-4">
 				<FilterBar
-					subject="companies"
-					searchLabel="Search companies by name or role"
+					subject="employers"
+					searchLabel="Search employers by name or role"
 					searchPlaceholder="Name or role"
 					searchQuery={searchQuery}
 					onSearchChange={setSearchQuery}
@@ -56,10 +57,10 @@ export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) 
 						<>
 							<Combobox placeholder="Location" noun="location" groups={locations} {...bind("location")} />
 							<Combobox placeholder="Roles" noun="role" options={roles} {...bind("role")} />
-							<Combobox placeholder="Department" noun="department" options={departments} {...bind("department")} />
+							<Combobox {...TERMS.field} options={departments} {...bind("department")} />
 						</>
 					}
-					summary={`${matches.length} companies`}
+					summary={countLabel(matches.length, "employer", "employers")}
 					onClear={
 						hasActiveFilters
 							? () => {

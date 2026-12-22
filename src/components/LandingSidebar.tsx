@@ -2,13 +2,14 @@ import Link from "next/link";
 import { ExternalLink } from "@/components/ExternalLink";
 import { UnbrokenTerms } from "@/components/UnbrokenTerms";
 import type { Company } from "@/lib/companyTypes";
+import { countLabel } from "@/lib/copy";
 import { splitList } from "@/lib/facets";
 import type { HiringEmployer } from "@/lib/landingPages";
 
 const HEADING = "text-2xl xl:text-xl font-bold tracking-tight";
 const VISIBLE_EMPLOYERS = 10;
 
-const approvals = (company: Company) => `${company.h1b_approvals.toLocaleString("en-US")} H-1B approvals`;
+const approvals = (company: Company) => countLabel(company.h1b_approvals, "H-1B approval", "H-1B approvals");
 
 function EmployerRow({ employer, accent }: { employer: HiringEmployer; accent: string }) {
     const { name, path, count, company } = employer;
@@ -41,7 +42,7 @@ export function WhosHiring({ employers, jobLabel, accent }: { employers: HiringE
             {rest.length > 0 && (
                 <details className="group">
                     <summary className="cursor-pointer list-none py-4 text-sm font-semibold hover:underline group-open:hidden [&::-webkit-details-marker]:hidden" style={{ color: accent }}>
-                        See all {employers.length} employers
+                        See all {countLabel(employers.length, "employer", "employers")}
                     </summary>
                     <ul>{rest.map((employer) => <EmployerRow key={employer.path} employer={employer} accent={accent} />)}</ul>
                 </details>

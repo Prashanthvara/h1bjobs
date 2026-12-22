@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/PageHeader";
 import { buttonVariants } from "@/components/ui/button";
+import { SITE_NAME } from "@/lib/copy";
 
-export const metadata: Metadata = { title: "Page not found | H1B Cap Exempt Jobs" };
+export const metadata: Metadata = { title: `Page not found | ${SITE_NAME}` };
 
 export default function NotFound() {
 	return (

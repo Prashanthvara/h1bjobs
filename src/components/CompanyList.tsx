@@ -1,6 +1,6 @@
 "use client"
 
-import type { ComponentType, ReactNode } from "react";
+import type { ComponentType } from "react";
 import Image from "next/image";
 import { Building2, CheckCircle2, Globe, Instagram, Linkedin, MapPin } from "lucide-react";
 import { CompanyJobCount } from "@/components/CompanyJobCount";
@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { CompanyJobCount as JobCount, CompanyJobCounts } from "@/lib/companyJobCounts";
 import type { Company } from "@/lib/companyTypes";
+import { countLabel } from "@/lib/copy";
 import { departmentStyle } from "@/lib/departmentColors";
 import { safeHref } from "@/lib/safeHref";
 import { cn } from "@/lib/utils";
@@ -32,10 +33,10 @@ interface Social {
 }
 
 const SOCIALS: Social[] = [
-    { field: "website", tooltip: "Visit website", label: "Visit company's website", Icon: Globe },
-    { field: "linkedin_url", tooltip: "Visit LinkedIn", label: "Visit company's LinkedIn profile", Icon: Linkedin },
-    { field: "x_url", tooltip: "Visit X", label: "Visit company's X profile", Icon: XIcon },
-    { field: "instagram_url", tooltip: "Visit Instagram", label: "Visit company's Instagram profile", Icon: Instagram },
+    { field: "website", tooltip: "Visit website", label: "Visit employer's website", Icon: Globe },
+    { field: "linkedin_url", tooltip: "Visit LinkedIn", label: "Visit employer's LinkedIn profile", Icon: Linkedin },
+    { field: "x_url", tooltip: "Visit X", label: "Visit employer's X profile", Icon: XIcon },
+    { field: "instagram_url", tooltip: "Visit Instagram", label: "Visit employer's Instagram profile", Icon: Instagram },
 ];
 
 const TEXT_LINK = "text-ink underline underline-offset-2";
@@ -87,11 +88,11 @@ function Tags({ company }: { company: Company }) {
     );
 }
 
-function Approvals({ children }: { children: ReactNode }) {
+function Approvals({ company }: { company: Company }) {
     return (
         <p className="flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full bg-green-50 px-2.5 py-1.5 text-xs font-medium text-success">
             <CheckCircle2 aria-hidden className="size-3.5" />
-            {children}
+            {countLabel(company.h1b_approvals, "H-1B approval", "H-1B approvals")} ({company.approvals_year})
         </p>
     );
 }
@@ -129,7 +130,7 @@ function MobileSummary({ company, jobCount }: CardProps) {
             </div>
             <div className="flex flex-col items-start">
                 <CompanyJobCount count={jobCount} />
-                <Approvals>{company.h1b_approvals} Approvals ({company.approvals_year})</Approvals>
+                <Approvals company={company} />
             </div>
             <ApplyLink company={company} className="mt-2 w-full" />
         </div>
@@ -154,7 +155,7 @@ function DesktopSummary({ company, jobCount }: CardProps) {
 
             <div className={cn(RAIL, "row-start-1 -my-1.5")}><CompanyJobCount count={jobCount} /></div>
             <div className={cn(RAIL, "row-start-2")}>
-                <Approvals>{company.h1b_approvals} H1B Approvals ({company.approvals_year})</Approvals>
+                <Approvals company={company} />
             </div>
             <div className={cn(RAIL, "row-start-3")}><ApplyLink company={company} className="w-24" /></div>
         </div>
@@ -193,7 +194,7 @@ export function CompanyDetails({ company }: { company: Company }) {
                             </ul>
                         </div>
                         <div>
-                            <span className="mb-1 block font-medium text-ink">Departments Actively Hiring:</span>
+                            <span className="mb-1 block font-medium text-ink">Fields Actively Hiring:</span>
                             <div className="flex flex-wrap gap-1.5">
                                 {trimmedParts(company.department, ", ").map((department) => (
                                     <Badge key={department} variant="secondary" className="font-semibold" style={departmentStyle(department)}>
@@ -209,7 +210,7 @@ export function CompanyDetails({ company }: { company: Company }) {
                     Interested? Check {careersLink} page for open positions.
                     {divider}
                     <span className="font-medium">Sources: </span>
-                    <ExternalLink href={company.source} className={TEXT_LINK} fallback={<span>H-1BVisaJobs</span>}>H-1BVisaJobs</ExternalLink>
+                    <ExternalLink href={company.source} className={TEXT_LINK} fallback={<span><UnbrokenTerms>H-1BVisaJobs</UnbrokenTerms></span>}><UnbrokenTerms>H-1BVisaJobs</UnbrokenTerms></ExternalLink>
                     {divider}
                     <ExternalLink href="https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub" className={TEXT_LINK}>USCIS</ExternalLink>
                 </div>
@@ -219,7 +220,7 @@ export function CompanyDetails({ company }: { company: Company }) {
 }
 
 export function CompanyList({ companies, jobCounts }: { companies: Company[]; jobCounts: CompanyJobCounts }) {
-    if (companies.length === 0) return <NoMatches subject="companies" />;
+    if (companies.length === 0) return <NoMatches subject="employers" />;
 
     return (
         // The gap leaves room for the button on each card's bottom edge.

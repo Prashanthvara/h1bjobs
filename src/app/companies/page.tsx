@@ -12,7 +12,7 @@ export const metadata = routeMetadata({
 	title: "H-1B Cap-Exempt Employers — Universities, Research Institutes & Nonprofits",
 	socialTitle: "H-1B Cap-Exempt Employers",
 	description:
-		"Browse H-1B cap-exempt employers that can sponsor a visa without the lottery. See past approvals, the departments actively hiring, and why each organization qualifies as cap-exempt.",
+		"Browse H-1B cap-exempt employers that can sponsor a visa without the lottery. See past approvals, the fields actively hiring, and why each organization qualifies as cap-exempt.",
 	path: "/companies",
 });
 

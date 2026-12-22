@@ -4,13 +4,14 @@ import "./globals.css";
 import { getSiteUrl } from "@/lib/siteUrl";
 import { CloudflareAnalytics } from "@/components/CloudflareAnalytics";
 import { PageShell } from "@/components/PageShell";
-import { OG_IMAGE, OG_SITE_NAME } from "@/lib/sharedMetadata";
+import { OG_IMAGE } from "@/lib/sharedMetadata";
+import { SITE_NAME } from "@/lib/copy";
 
 const normalizedSiteUrl = getSiteUrl();
 
-const TITLE = "H1B Cap Exempt Jobs — Your Alternative Path to H1B Sponsorship";
+const TITLE = `${SITE_NAME} — Your Alternative Path to H-1B Sponsorship`;
 const DESCRIPTION =
-	"Discover visa-sponsored roles at cap-exempt universities, research institutes, and non-profits. Get your H1B sponsored while making a real-world impact.";
+	"Discover visa-sponsored roles at cap-exempt universities, research institutes, and non-profits. Get your H-1B sponsored while making a real-world impact.";
 
 const THEMES = ["light", "dark"].map((theme) => ({ theme, media: `(prefers-color-scheme: ${theme})` }));
 
@@ -38,7 +39,7 @@ export const metadata: Metadata = {
 		title: TITLE,
 		description: DESCRIPTION,
 		url: normalizedSiteUrl,
-		siteName: OG_SITE_NAME,
+		siteName: SITE_NAME,
 		images: [OG_IMAGE],
 		type: "website",
 	},
