@@ -12,7 +12,6 @@ import { normalizeOrgName, pickOrgRepresentatives } from "./orgName";
 import { daysBefore, getToday } from "./today";
 
 export function normalizeJobLocations(location: Job["location"]): string[] {
-	// A bare string is one location ("Ann Arbor, MI"), not a comma-separated list.
 	return splitList(typeof location === "string" ? [location] : location);
 }
 
@@ -32,13 +31,11 @@ export function formatJobDate(date: Date): string {
 	return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date);
 }
 
-/** "Dec 21", kept on one line. Null when the date is missing or unreadable. */
 export function formatShortDate(value: string | null): string | null {
 	const date = parseJobDate(value);
 	return date && new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date).replace(" ", "\u00a0");
 }
 
-/** Posted today or yesterday. */
 export function isNewJob(posted: string | null, today: string): boolean {
 	return posted !== null && posted <= today && posted >= daysBefore(today, 1);
 }
@@ -55,7 +52,6 @@ export function getDepartmentOptions(jobs: Job[]) {
 	return countedOptions(jobs.flatMap((job) => splitList(job.department)));
 }
 
-/** Groups by normalized name so each option's count matches what filterJobsByOrg returns. */
 export function getOrgOptions(jobs: Job[]): FacetOption[] {
 	const representatives = pickOrgRepresentatives(jobs.map((job) => job.org));
 	return [...countValues(jobs.map((job) => normalizeOrgName(job.org)).filter(Boolean))]
@@ -100,10 +96,8 @@ export function filterJobsByOrg(org: string | undefined, jobs: Job[]): Job[] {
 	return key ? jobs.filter((job) => normalizeOrgName(job.org) === key) : jobs;
 }
 
-/** Home holds only the last 30 days of jobs, so choosing that range is the same as choosing none. */
 export const HOME_DATE_RANGE: JobDateRange = "30d";
 
-/** Returns `current` itself for a no-op change: a new object would re-rank the list and reset its page number. */
 export function changeHomeFilters(current: JobFilterState, change: Partial<JobFilterState>): JobFilterState {
 	const next = { ...current, ...change };
 	if (next.dateRange === HOME_DATE_RANGE) next.dateRange = undefined;
@@ -116,7 +110,6 @@ export type ParsedStateParam =
 	| { status: "valid"; code: string; name: string }
 	| { status: "invalid"; raw: string };
 
-/** Reads `?state=` for landing pages. Invalid or repeated parameters are preserved as errors rather than dropped. */
 export function parseLandingStateParam(params: URLSearchParams): ParsedStateParam {
 	const rawValues = params.getAll("state");
 	if (rawValues.length === 0) return { status: "none" };
@@ -145,10 +138,6 @@ function matchesLocation(location: string, selected: string): boolean {
 	return location === value;
 }
 
-/**
- * Applies every filter except `skip`, which is how each dropdown counts its own options.
- * Returns `jobs` itself when nothing is set: HomeClient relies on that to keep the server's order.
- */
 export function filterJobs(jobs: Job[], filters: JobFilterState, skip?: keyof JobFilterState, today?: string): Job[] {
 	const { org, keyword, department, dateRange, locations }: Partial<JobFilterState> = {
 		...filters,

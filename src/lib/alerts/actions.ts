@@ -83,7 +83,6 @@ export async function handleSubscribe(body: unknown, ip: string, deps: ActionDep
 			}));
 		}
 
-		// The RPC reports site-wide volume even for a queued or refused request.
 		const to = deps.cfg.founderEmail;
 		if (to && pendingLastHour > 20 && now.getTime() - lastFounderAlertAt >= 3600000) {
 			lastFounderAlertAt = now.getTime();
@@ -93,14 +92,12 @@ export async function handleSubscribe(body: unknown, ip: string, deps: ActionDep
 			})));
 		}
 	} catch {
-		// Infrastructure failures are retryable without revealing address-specific decisions.
 		console.error("Could not process an alert signup");
 		return unavailable;
 	}
 	return accepted;
 }
 
-// Never include provider errors or addresses in the public response.
 export async function guardSubscribe(run: () => Promise<ActionResult>): Promise<ActionResult> {
 	try {
 		return await run();
@@ -171,7 +168,6 @@ export async function readAlertForm(request: Request): Promise<URLSearchParams> 
 			if (typeof value === "string") form.append(key, value);
 		}
 	} catch {
-		// A malformed body behaves like an empty form, which every handler treats as an invalid link.
 	}
 	return form;
 }

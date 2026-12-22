@@ -15,18 +15,13 @@ export function escapeHtml(s: string): string {
 		.replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-/** Our own copy, with "H-1B" kept on one line. */
 function copyHtml(s: string): string {
 	return escapeHtml(s).replaceAll("H-1B", '<span style="white-space:nowrap">H-1B</span>');
 }
 
-// Inline styles hold the whole light design, because some mail apps drop <style>.
-// The class names exist only so the dark and phone rules below can override them.
-// Outfit is the website's font. Gmail cannot load it, so it shows the closest font on the device.
 const FONT = "font-family:Outfit,'Avenir Next',Arial,sans-serif";
 const type = (size: number, line: number, weight: number, spacing = "normal") =>
 	`${FONT};font-size:${size}px;line-height:${line}px;font-weight:${weight};letter-spacing:${spacing}`;
-// The website's sizes and weights. Use only these, so every email stays consistent.
 const HEADLINE = type(36, 42, 700, "-0.025em");
 const HEADING = type(20, 28, 700, "-0.025em");
 const JOB_TITLE = type(18, 25, 600);
@@ -41,8 +36,6 @@ const HAIRLINE = "border-top:1px solid #E4E4E7";
 const RULE = "border-top:2px solid #4338CA";
 const TABLE = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
 
-// Separate blocks: a mail app that rejects one can still use the others.
-// Classic Outlook falls back to Times New Roman when it meets a web font, so it is told to use Arial.
 const HEAD_STYLES = `<!--[if !mso]><!--><style>
 @font-face{font-family:Outfit;font-style:normal;font-weight:100 900;src:url(https://${DOMAIN}/fonts/outfit-latin.woff2) format("woff2")}
 </style><!--<![endif]-->
@@ -87,7 +80,6 @@ function sectionTitle(label: string): string {
 	return display.charAt(0).toUpperCase() + display.slice(1);
 }
 
-/** "research job alerts", or "alerts for jobs in Ohio and all jobs". */
 function signedUpFor(labels: string[]): string {
 	const field = labels.length === 1 ? labels[0].match(/^(.+) jobs$/)?.[1] : undefined;
 	if (field) return `${field} job alerts`;
@@ -101,7 +93,6 @@ function link(url: string, label: string, { style = `${ACCENT};text-decoration:u
 	return `<a href="${escapeHtml(url)}" class="${className}"${aria} style="${style}">${escapeHtml(label)}</a>`;
 }
 
-/** Classic Outlook ignores padding on links, so there the cell carries it (mso-padding-alt). */
 function button(url: string, label: string, solid = false): string {
 	const cell = solid ? "background-color:#0A0A0A;" : "";
 	const style = `display:inline-block;padding:14px 30px;${BUTTON};text-decoration:none;color:${solid ? "#FFFFFF" : "#0A0A0A"}`;
@@ -118,7 +109,6 @@ function ruleRow(top: number): string {
 
 function preheaderHtml(preheader: string): string {
 	if (!preheader) return "";
-	// The invisible characters stop the inbox preview from running on into the email body.
 	return `<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">${escapeHtml(preheader)}${"&#847;&zwnj;&nbsp;".repeat(60)}</div>`;
 }
 
@@ -183,7 +173,6 @@ export function confirmationEmail({ to, label, confirmUrl }: {
 	};
 }
 
-// UTC keeps a plain calendar date on its own day, whatever the server's time zone.
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const longDate = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
@@ -206,7 +195,6 @@ function jobRow(job: DigestJob, first: boolean) {
 	const posted = postedText(job.job_posting_date);
 
 	const titleHtml = url ? link(url, title, { style: `${INK};text-decoration:none`, className: "ink" }) : escapeHtml(title);
-	// On phones the dot disappears and the location takes its own line.
 	const where = location ? `<span class="dot"> · </span><span class="own-line">${escapeHtml(location)}</span>` : "";
 	const facts = [approvals && `<span class="ink" style="${INK}">${approvals}</span>`, posted].filter(Boolean).join(" · ");
 	const view = url ? link(url, "View", { name: `View ${title}` }) : "";

@@ -49,13 +49,9 @@ function setUrlStateParam(code: string | null) {
 
 interface LandingJobsProps {
     page: LandingPage;
-    /** Valid landing pages used to resolve alert targets (including empty intersections). */
     alertPages?: LandingPage[];
-    /** Already ranked by the server. */
     jobs: Job[];
-    /** Logo paths keyed by the employer name on the job. */
     logos: Record<string, string>;
-    /** From getToday() on the server. Working it out here could disagree with the cached page. */
     today: string;
     addedThisWeek: number;
     accent: string;
@@ -132,7 +128,6 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
         const employer = { key: "org" as const, ...TERMS.employer, options: getOrgOptions(without("org")) };
         return {
             matches: invalidStateParam !== null ? [] : filterJobs(searched, filters),
-            // A page about one field doesn't need a field filter, and so on.
             controls: { field: [location, employer], state: [field, employer], employer: [field, location] }[kind],
         };
     }, [jobs, filters, kind, invalidStateParam]);
@@ -198,7 +193,6 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
 
     return (
         <section id="jobs" aria-labelledby="jobs-heading" className="scroll-mt-20">
-            {/* Focused by usePagedList after a page change. */}
             <h2 id="jobs-heading" tabIndex={-1} className="sr-only outline-none">Jobs</h2>
             <Suspense fallback={null}>
                 <LandingStateParamSync onStateParam={handleStateParam} />

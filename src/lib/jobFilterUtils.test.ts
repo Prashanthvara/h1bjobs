@@ -74,7 +74,6 @@ describe("filters", () => {
 		const filters = { ...none, department: "Data", keyword: "SQL", locations: ["state:NC", "city:Reno, NV"] };
 		expect(filterJobs([a, b], filters)).toEqual([a]);
 		expect(filterJobs([a, b], filters, "keyword")).toEqual([a, b]);
-		// Both dash ("Remote - NC") and comma ("Durham, NC") formats match state:NC, agreeing with landing pages and email alerts.
 		expect(filterJobs([a, b], { ...none, locations: ["state:NC"] })).toEqual([a, b]);
 	});
 

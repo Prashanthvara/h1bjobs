@@ -1,5 +1,3 @@
-// https://developers.cloudflare.com/email-service/api/send-emails/workers-api/
-// https://developers.cloudflare.com/email-service/reference/headers/
 import type { EmailMessage, SendResult } from "@/lib/alerts/types";
 
 export interface EmailBinding {
@@ -19,7 +17,6 @@ function sendFailure(cause: unknown): SendResult {
 	const code = String(err?.code ?? "");
 	const suppressed = code === "E_RECIPIENT_SUPPRESSED" || code === "10205";
 	const retryable = !suppressed && (RETRYABLE.has(code) || String(err?.status) === "429");
-	// Provider messages can echo the recipient. Delivery errors are stored in the database.
 	const message = err?.message ?? String(cause);
 	const error = (code ? `${code}: ${message}` : message).replace(/[^\s<>]+@[^\s<>]+/g, "[redacted]");
 	return { ok: false, retryable, suppressed, error };

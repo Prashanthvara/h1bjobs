@@ -22,8 +22,6 @@ import { routeMetadata } from "@/lib/sharedMetadata";
 import { fetchRecentLandingJobs } from "@/lib/siteData";
 import { getToday } from "@/lib/today";
 
-// Longer than the home page's hour because there are about 40 of these and each reads every recent job.
-// The scraper refreshes them after it saves jobs, through POST /api/revalidate.
 export const revalidate = 86400;
 
 const RELATED_PER_KIND = 6;

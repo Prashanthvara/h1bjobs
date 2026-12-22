@@ -29,7 +29,6 @@ function EmployerRow({ employer, accent }: { employer: HiringEmployer; accent: s
     );
 }
 
-/** `jobLabel` heads the count column, e.g. "Research jobs". */
 export function WhosHiring({ employers, jobLabel, accent }: { employers: HiringEmployer[]; jobLabel: string; accent: string }) {
     const rest = employers.slice(VISIBLE_EMPLOYERS);
     const years = [...new Set(employers.flatMap(({ company }) =>

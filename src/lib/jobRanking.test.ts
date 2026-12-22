@@ -6,7 +6,6 @@ const job = (job_id: string, org: string, department: string, job_posting_date: 
 	({ job_id, org, department, job_posting_date }) as Job;
 const ids = (jobs: Job[]) => jobs.map((j) => j.job_id);
 
-// One employer's batch, then one job each from five others, all posted the same day.
 const clustered = [
 	...Array.from({ length: 11 }, (_, i) => job(`osu-${i}`, "Ohio State", i % 2 ? "Research" : "Clinical Care", "2026-08-17")),
 	job("yale", "Yale", "Clinical Care", "2026-08-17"),
@@ -41,7 +40,6 @@ describe("rankJobs", () => {
 		try {
 			for (const zone of ["UTC", "America/New_York", "Australia/Lord_Howe"]) {
 				process.env.TZ = zone;
-				// The penalty sits just under the 6-day gap, so an hour's error would flip the order.
 				expect(ids(rankJobs(jobs, { orgPenalty: 5.9999, deptPenalty: 0 }))).toEqual(["a-2", "a-1", "b-1"]);
 			}
 		} finally {

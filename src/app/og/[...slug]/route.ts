@@ -5,7 +5,6 @@ import { getLandingPages, isListed } from "@/lib/landingPages";
 import { drawPreview } from "@/lib/previewPicture";
 import { fetchCompanies, fetchRecentLandingJobs, fetchVisaJobCount } from "@/lib/siteData";
 
-// The scraper refreshes these with the pages they belong to, through POST /api/revalidate.
 export const dynamic = "force-static";
 export const revalidate = 86400;
 

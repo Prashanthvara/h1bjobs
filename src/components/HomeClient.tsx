@@ -35,15 +35,11 @@ import type { JobUrlFilterValues } from "@/lib/jobUrlFilters";
 import { getLandingPages } from "@/lib/landingPages";
 
 interface HomeClientProps {
-	/** From getToday() on the server. Working it out here could disagree with the cached page. */
 	today: string;
-	/** Already ranked by the server. */
 	initialJobs: Job[];
-	/** null when the count query failed, never an implicit 0. */
 	visaJobCount: number | null;
 	companies: CompanySummary[];
 	companyCount: number | null;
-	/** Links to the landing pages, shown below the jobs. */
 	browse?: ReactNode;
 }
 
@@ -55,7 +51,6 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 	const [filters, setFilters] = useState(NO_FILTERS);
 	const affinity = useAffinityProfile();
 	const hasFilters = hasActiveJobFilters(filters);
-	// Skip the 30-day page lookup for unfiltered (all-jobs) requests.
 	const pages = useMemo(() => process.env.NEXT_PUBLIC_ALERTS_ENABLED === "true" && hasFilters
 		? getLandingPages(filterJobsByDateRange("30d", initialJobs, today))
 		: [], [hasFilters, initialJobs, today]);
@@ -65,7 +60,6 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 		[]
 	);
 	const setSearch = useCallback((search: string) => update({ search }), [update]);
-	// Both keys are always passed, so navigating to a URL without them clears the filters.
 	const applyUrlFilters = useCallback(
 		({ org, dateRange }: JobUrlFilterValues) => update({ org, dateRange }),
 		[update]
@@ -75,7 +69,6 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 
 	const rankedJobs = useMemo(() => {
 		const matches = filterJobs(searchedJobs, filters, undefined, today);
-		// The server already ranked the unfiltered feed, so most visits skip this.
 		if (!affinity && !hasActiveJobFilters(filters)) return matches;
 		return rankJobs(matches, { ...resolveRankingOptions(filters), affinity });
 	}, [affinity, searchedJobs, filters, today]);
@@ -91,7 +84,6 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 		[searchedJobs, filters, today]
 	);
 
-	// Only explicit choices are remembered: never search text, cleared filters, or ?org= links.
 	const bind = (key: keyof typeof FACETS) => {
 		const value = filters[key];
 		return {
@@ -153,7 +145,6 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 							<Combobox placeholder="Skills" noun="skill" {...bind("keyword")} />
 							<Combobox {...TERMS.field} {...bind("department")} />
 							<Select value={dateRange} onValueChange={(value) => update({ dateRange: value as JobDateRange })}>
-								{/* Any narrower would cut off "Last 24 hours" on tablets. */}
 								<SelectTrigger aria-label="Date posted" className="md:min-w-34!">
 									<SelectValue>{options.dateRange.find(({ value }) => value === dateRange)?.label}</SelectValue>
 								</SelectTrigger>
@@ -178,7 +169,6 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 
 			<section id="jobs" aria-labelledby="jobs-heading" className="scroll-mt-20">
 				<Container className="pb-20">
-					{/* Focused by usePagedList after a page change. */}
 					<h2 id="jobs-heading" tabIndex={-1} className="sr-only outline-none">Jobs</h2>
 					<JobsList jobs={rankedJobs} companies={companies} today={today} />
 				</Container>

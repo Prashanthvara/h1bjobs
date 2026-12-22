@@ -24,14 +24,12 @@ async function fetchCompanyRows<T>(columns: readonly string[]): Rows<T> {
 export const fetchCompanies = () => fetchCompanyRows<Company>(COMPANY_COLUMNS);
 export const fetchCompanySummaries = () => fetchCompanyRows<CompanySummary>(COMPANY_SUMMARY_COLUMNS);
 
-// Every home page visitor downloads these columns. Leaving out a Job field is a type error.
 const JOB_COLUMNS = [
 	"job_id", "org", "job_title", "location", "job_posting_date", "url", "is_visa", "keywords", "department",
 ] as const;
 
 const MAX_ROWS = 1000;
 
-/** Supabase returns at most 1000 rows per request without saying it stopped, so this asks until a batch comes up short. */
 export async function readAllRows<T>(
 	read: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
 ): Rows<T> {
@@ -45,10 +43,6 @@ export async function readAllRows<T>(
 	}
 }
 
-/**
- * Every visa job from the last 30 days. All job lists and counts read through here, so an employer's number
- * is the same everywhere. job_id breaks ties between same-day postings, so batches don't overlap.
- */
 function fetchRecentRows<K extends keyof Job>(columns: readonly K[]): Rows<Pick<Job, K>> {
 	const client = getClient();
 	const cutoff = getThirtyDayCutoff();
@@ -65,15 +59,11 @@ function fetchRecentRows<K extends keyof Job>(columns: readonly K[]): Rows<Pick<
 }
 
 export const fetchRecentVisaJobs = (): Rows<Job> => fetchRecentRows(JOB_COLUMNS);
-/** Just enough to count each employer's jobs. */
 export const fetchRecentJobOrgDates = (): Rows<OrgDateRow> => fetchRecentRows(["org", "job_posting_date"]);
-/** Just enough to work out which landing pages exist. */
 export const fetchRecentLandingJobs = (): Rows<LandingJob> => fetchRecentRows(["org", "department", "location"]);
 
-/** First day of the 30-day window. Must match the "30d" range in filterJobsByDateRange. */
 export const getThirtyDayCutoff = () => daysBefore(getToday(), 29);
 
-/** Counts in the database, so it isn't limited to 1000. null means the query failed, not zero. */
 export async function fetchVisaJobCount(): Promise<{ count: number | null; error: string | null }> {
 	const { count, error } = await getClient()
 		.from("job")

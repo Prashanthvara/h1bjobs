@@ -1,4 +1,3 @@
-/** [background, text] */
 export const COLORS: Record<string, [string, string]> = {
 	"clinical care": ["#E8E5F5", "#5B21B6"],
 	"clinical operations": ["#D4E9E6", "#115E59"],

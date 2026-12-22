@@ -85,7 +85,6 @@ export function useTurnstile() {
 	}, [sitekey]);
 
 	useEffect(() => {
-		// Warm up on open. A failed script load can be retried on submit.
 		ensureWidget().catch(() => {});
 		return () => {
 			pending.current?.(undefined, "error");
@@ -93,7 +92,6 @@ export function useTurnstile() {
 				try {
 					widget.current.api.remove(widget.current.id);
 				} catch {
-					// Ignore cleanup errors if the widget was already torn down.
 				}
 			}
 			widget.current = null;
@@ -110,7 +108,6 @@ export function useTurnstile() {
 				if (token) resolve(token);
 				else reject(new TurnstileError(reason, `Turnstile verification failed (${reason})`));
 			};
-			// The deadline includes script loading, not just the challenge.
 			const timer = setTimeout(() => finish(undefined, "timeout"), 30_000);
 			pending.current = finish;
 			ensureWidget().then((ready) => {
@@ -128,7 +125,6 @@ export function useTurnstile() {
 		try {
 			widget.current.api.reset(widget.current.id);
 		} catch {
-			// Ignore reset errors if the widget script was blocked or unloaded.
 		}
 	}
 

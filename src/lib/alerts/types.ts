@@ -2,7 +2,7 @@ export type AlertKind = "all" | "field" | "state" | "employer" | "field_state";
 
 export interface AlertTarget {
 	kind: AlertKind;
-	value: string; // Landing path, or "" for all jobs
+	value: string;
 	label: string;
 }
 
@@ -17,7 +17,7 @@ export interface DigestJob {
 	location: string[] | string | null;
 	department: string[] | string | null;
 	job_posting_date?: string | null;
-	h1b_approvals?: number | null; // For the whole employer, not this job
+	h1b_approvals?: number | null;
 	url: string | null;
 	first_seen_at: string;
 }

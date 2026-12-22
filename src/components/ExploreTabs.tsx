@@ -3,7 +3,6 @@
 import Link, { useLinkStatus } from "next/link";
 import { TERMS } from "@/lib/copy";
 
-/** useLinkStatus only works inside the <Link> it reports on. */
 function PendingHint() {
 	const { pending } = useLinkStatus();
 	return <span aria-hidden className={`nav-hint${pending ? " is-pending" : ""}`} />;
@@ -11,7 +10,6 @@ function PendingHint() {
 
 interface ExploreTabsProps {
 	active: "jobs" | "companies";
-	/** Null hides the number. */
 	jobCount: number | null;
 	companyCount: number | null;
 }
@@ -19,7 +17,6 @@ interface ExploreTabsProps {
 const TAB_BASE =
 	"flex-auto md:flex-none min-h-11 px-3 md:px-4 whitespace-nowrap text-sm font-bold rounded-full transition-colors inline-flex items-center justify-center";
 
-/** Links rather than buttons, so search engines can find /companies. */
 export function ExploreTabs({ active, jobCount, companyCount }: ExploreTabsProps) {
 	const tabs = [
 		{ key: "jobs" as const, href: "/", label: "Jobs", count: jobCount },
@@ -39,16 +36,13 @@ export function ExploreTabs({ active, jobCount, companyCount }: ExploreTabsProps
 						// eslint-disable-next-line no-restricted-syntax -- always "/" or "/companies"
 						href={tab.href}
 						aria-current={isActive ? "page" : undefined}
-						// Clicking the current tab would only scroll the reader back to the top.
 						onClick={isActive ? (event) => event.preventDefault() : undefined}
 						className={`${TAB_BASE} ${isActive ? "bg-ink text-white shadow-sm" : "text-ink"}`}
 					>
-						{/* Narrow phones have no room for the first word. */}
 						<span className="hidden min-[390px]:inline">Explore&nbsp;</span>
 						{tab.label}
 						{tab.count !== null && (
 							<span className={`ml-2 text-xs ${isActive ? "text-white" : "text-ink-muted"}`}>
-								{/* Fixed locale: the server and browser must format this the same way. */}
 								{tab.count.toLocaleString("en-US")}
 							</span>
 						)}

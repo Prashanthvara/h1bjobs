@@ -19,7 +19,6 @@ import {
 
 interface CompaniesClientProps {
 	companies: Company[];
-	/** Keyed by company id; a missing entry means no open jobs. */
 	jobCounts: CompanyJobCounts;
 }
 

@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/button"
 
-/** First, last, and the current page with its neighbors; null marks a gap. */
 export function getPageLinks(current: number, total: number): Array<number | null> {
     const pages = [...new Set([1, current - 1, current, current + 1, total])].filter((page) => page >= 1 && page <= total)
     return pages.flatMap((page, index) => (index > 0 && page - pages[index - 1] > 1 ? [null, page] : [page]))
@@ -27,7 +26,6 @@ export function Pager({ page, pageCount, onChange }: PagerProps) {
                                 type="button"
                                 variant={link === page ? "primary" : "text"}
                                 size="icon"
-                                // Narrower than tall on phones, so the numbers stay on one row.
                                 className="w-9 tabular-nums sm:w-11"
                                 aria-label={`Page ${link}`}
                                 aria-current={link === page ? "page" : undefined}

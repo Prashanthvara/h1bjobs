@@ -15,7 +15,6 @@ const COLUMNS: Array<{ kind: LandingKind; title: string }> = [
     { kind: "employer", title: "By employer" },
 ];
 
-/** Closed columns stay in the HTML, so search engines still find every page. Desktop always shows all three. */
 function Column({ title, pages, startOpen }: { title: string; pages: LandingPage[]; startOpen: boolean }) {
     const [open, setOpen] = useState(startOpen);
     return (

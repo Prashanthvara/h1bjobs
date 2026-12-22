@@ -6,17 +6,12 @@ import { PREFIXES, slugForName } from "@/lib/landingPages";
 import { normalizeOrgName, pickOrgRepresentatives } from "@/lib/orgName";
 
 export interface CompanyJobCount {
-	/** The spelling most jobs use. */
 	org: string;
-	/** The employer's page, after /jobs/, e.g. "at/yale-university". */
 	path: string;
-	/** Last 30 days. Never 0. */
 	open: number;
-	/** Last 7 days. */
 	recent: number;
 }
 
-/** Keyed by company id. Companies with no open jobs are left out. */
 export type CompanyJobCounts = Record<string, CompanyJobCount>;
 
 export function buildCompanyJobCounts(

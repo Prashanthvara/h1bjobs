@@ -16,7 +16,6 @@ function normalizeJobRow(row: DigestJob): DigestJob {
 	};
 }
 
-/** Keyed by normalized employer name. Empty on failure: a missing count must not hold back the email. */
 async function fetchApprovals(client: SupabaseClient): Promise<Map<string, number>> {
 	const { rows, error } = await readAllRows<{ name: string; h1b_approvals: number | null }>((from, to) =>
 		client.from("company").select("name, h1b_approvals").order("id").range(from, to)

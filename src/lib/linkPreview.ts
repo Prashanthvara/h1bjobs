@@ -5,13 +5,10 @@ import { getToday } from "./today";
 
 export const PREVIEW_SIZE = { width: 1200, height: 630 };
 
-/** What a link preview picture shows. The page's title appears under it, so nothing here repeats that. */
 export interface Preview {
 	name?: string;
-	/** "92 jobs." */
 	count?: string;
 	figure?: { value: string; label: string };
-	/** Paths under /public. */
 	logos: string[];
 	background: string;
 	dark?: boolean;

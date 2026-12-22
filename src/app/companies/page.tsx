@@ -5,7 +5,6 @@ import { buildCompanyJobCounts } from "@/lib/companyJobCounts";
 import { routeMetadata } from "@/lib/sharedMetadata";
 import { fetchCompanies, fetchRecentJobOrgDates, fetchVisaJobCount } from "@/lib/siteData";
 
-// A backstop: the scraper normally refreshes this page through POST /api/revalidate.
 export const revalidate = 3600;
 
 export const generateMetadata = () => routeMetadata({
@@ -24,7 +23,6 @@ export default async function CompaniesPage() {
 		fetchRecentJobOrgDates(),
 	]);
 
-	// Throwing keeps the last good page live; rendering would cache the error for an hour.
 	const error = companies.error ?? orgDates.error;
 	if (error) throw new Error(`Refusing to cache an error page for the companies route: ${error}`);
 	if (jobCount.error) console.error("visa job count query failed:", jobCount.error);

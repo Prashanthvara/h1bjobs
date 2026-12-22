@@ -4,7 +4,6 @@
 	"main": "worker.ts",
 	"triggers": { "crons": ["0 * * * *"] },
 	"send_email": [{ "name": "EMAIL" }],
-	// Bounce and complaint events from Email Sending (event subscription h1b-email-events).
 	"queues": {
 		"consumers": [{
 			"queue": "h1b-email-events",

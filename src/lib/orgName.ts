@@ -1,7 +1,3 @@
-/**
- * The only link between `company.name` and `job.org`, which have no shared key. Job counts and the
- * employer filter both depend on it. Apostrophes go first, so "Children's" matches "Childrens".
- */
 export function normalizeOrgName(value: string | null | undefined): string {
 	if (!value) return "";
 
@@ -13,10 +9,6 @@ export function normalizeOrgName(value: string | null | undefined): string {
 		.replace(/^the /, "");
 }
 
-/**
- * The most common spelling of each employer, keyed by normalized name.
- * On a tie, caseFirst picks "Yale University" over "yale university".
- */
 export function pickOrgRepresentatives(
 	orgs: ReadonlyArray<string | null | undefined>
 ): Map<string, string> {

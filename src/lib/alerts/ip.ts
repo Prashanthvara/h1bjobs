@@ -1,4 +1,3 @@
-// The URL parser validates IPv6 and normalizes case, leading zeros and embedded IPv4.
 function canonicalIPv6(ip: string): string {
 	return new URL(`http://[${ip}]/`).hostname.slice(1, -1);
 }

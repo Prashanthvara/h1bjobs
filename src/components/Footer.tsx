@@ -14,7 +14,6 @@ export function Footer() {
 					<NavLink href="/about" className={LINK}>About</NavLink>
 					<NavLink href="/privacy" className={LINK}>Privacy</NavLink>
 				</nav>
-				{/* A cached page can outlive the year it was rendered in. */}
 				<p suppressHydrationWarning>
 					&copy; {new Date().getFullYear()} {SITE_NAME}
 				</p>

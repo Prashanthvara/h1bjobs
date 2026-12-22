@@ -13,10 +13,6 @@ export function metricKindFor(resolution: AlertResolution): AlertMetricKind {
 	return "unsupported";
 }
 
-/**
- * Posts anonymous aggregate counts ({ event, kind, source }) with no PII, URLs, emails, or search strings.
- * Best-effort: failures must never block signup.
- */
 export function sendAlertMetric(event: AlertMetricEvent, kind: AlertMetricKind): void {
 	try {
 		void fetch("/api/alerts/metrics", {
@@ -27,6 +23,5 @@ export function sendAlertMetric(event: AlertMetricEvent, kind: AlertMetricKind):
 			keepalive: true,
 		}).catch(() => {});
 	} catch {
-		// Ignore synchronous failures (e.g. restricted browser environments).
 	}
 }

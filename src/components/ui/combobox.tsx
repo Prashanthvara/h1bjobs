@@ -11,14 +11,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 
 export interface ComboboxProps {
     placeholder: string
-    /** Singular, e.g. "skill": used in the search and empty messages. */
     noun: string
-    /** Pass either flat `options` or state/city `groups`. */
     options?: FacetOption[]
     groups?: FacetGroup[]
     selected: string[]
     onChange: (selected: string[]) => void
-    /** Keeps the list open, shows counts, and makes a state row toggle all its cities. */
     multiple?: boolean
 }
 
@@ -79,7 +76,6 @@ export function Combobox({
         <Popover
             open={open}
             onOpenChange={(nextOpen) => {
-                // Reset on open, not on close, so the list doesn't repopulate while closing.
                 if (nextOpen) setSearch("")
                 setOpen(nextOpen)
             }}
@@ -119,7 +115,6 @@ export function Combobox({
             >
                 <Command
                     label={`Search ${noun}s`}
-                    // getVisibleOptions already searched flat options; cmdk only sees mounted ones.
                     shouldFilter={!options}
                     filter={(value, query) => (value.split("|")[1] ?? "").toLowerCase().includes(query.toLowerCase()) ? 1 : 0}
                 >

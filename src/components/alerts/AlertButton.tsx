@@ -34,7 +34,6 @@ type Status =
 	| "accept_required"
 	| "error";
 
-// Red is not a text colour here, so the box marks an error.
 const errorClass = "mt-2 rounded-control border border-red-300 bg-red-50 p-2.5 text-sm leading-5 text-ink";
 
 export function targetHeading(target: AlertTarget): string {
@@ -109,7 +108,6 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 	const sending = status === "sending";
 	const neutral = isNeutralAccent(accent);
 	const requiresAcceptance = resolution.status === "choose" && Boolean(resolution.requiresAcceptance);
-	// Primary buttons and links take the field colour. Neutral pages keep the shared ink styles.
 	const accentFill = neutral ? undefined : { backgroundColor: accent };
 	const linkStyle = neutral ? undefined : { color: accent };
 	const linkClass = cn(

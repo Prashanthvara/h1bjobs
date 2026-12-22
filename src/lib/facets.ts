@@ -18,7 +18,6 @@ export interface FacetOption {
 
 export interface FacetGroup {
 	label: string;
-	/** The state first, then its cities. */
 	options: FacetOption[];
 }
 
@@ -44,10 +43,6 @@ export function stateCodeForName(name: string | null | undefined): string | null
 	return null;
 }
 
-/**
- * Parses a valid two-letter US state code from comma or dash location formats,
- * e.g. "Ann Arbor, MI", "Hybrid - Baltimore, MD", "Remote - OH", "Remote – OH".
- */
 export function parseStateCode(location: string | null | undefined): string | null {
 	if (!location) return null;
 	const code = location.trim().match(/(?:,\s*|\s+[-–]\s+)([A-Z]{2})$/)?.[1];
@@ -60,14 +55,12 @@ export function countValues(values: Iterable<string>): Map<string, number> {
 	return counts;
 }
 
-/** Most frequent first, then alphabetical. */
 export function countedOptions(values: string[]): FacetOption[] {
 	return [...countValues(values)]
 		.sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b))
 		.map(([value, count]) => ({ value, label: `${value} (${count})` }));
 }
 
-/** Counts are distinct rows, so a state's count is not the sum of its cities. */
 export function locationGroups(rows: string[][], withCounts = false): FacetGroup[] {
 	const cities = countValues(rows.flatMap((row) => [...new Set(row)]));
 	const states = countValues(

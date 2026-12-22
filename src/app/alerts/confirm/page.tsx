@@ -37,7 +37,6 @@ const retry = <PageHeader
 	title="We couldn’t check this alert"
 	intro="Please reopen your email link and try again in a few minutes."
 />;
-// Alert names can be long, so these wrap.
 const button = cn(buttonVariants(), "whitespace-normal text-center");
 
 export default async function ConfirmPage({ searchParams }: { searchParams: SearchParams }) {

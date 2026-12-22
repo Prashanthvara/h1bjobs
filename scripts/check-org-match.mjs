@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-// Lists companies whose name matches no job's employer, and employers that match no company.
-// A near-identical pair across the two lists is a spelling mismatch worth fixing.
-// Usage: npm run check:orgs
 
 import { createClient } from "@supabase/supabase-js";
 import { normalizeOrgName } from "../src/lib/orgName.ts";
@@ -13,8 +10,7 @@ const supabase = createClient(required("SUPABASE_URL"), required("SUPABASE_ANON_
 const { data: companies, error: companyError } = await supabase.from("company").select("id, name");
 if (companyError) fail(`company query failed: ${companyError.message}`);
 
-// Same rows the site counts: see fetchRecentRows in src/lib/siteData.ts, which plain Node can't import.
-const MAX_ROWS = 1000; // the most Supabase returns per request
+const MAX_ROWS = 1000;
 const cutoff = daysBefore(getToday(), 29);
 const jobs = [];
 for (let from = 0; from === jobs.length; from += MAX_ROWS) {

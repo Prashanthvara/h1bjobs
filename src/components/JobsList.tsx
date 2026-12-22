@@ -28,7 +28,6 @@ export function JobsList({ jobs, companies, today }: { jobs: Job[]; companies: C
 
     const withSponsored = [...cards];
     if (sponsored) {
-        // Positions 5 and 15 in the finished list.
         withSponsored.splice(4, 0, <SponsoredJobCard key={`sponsored-1-${sponsored[0].id}`} job={sponsored[0]} />);
         withSponsored.splice(14, 0, <SponsoredJobCard key={`sponsored-2-${sponsored[1].id}`} job={sponsored[1]} />);
     }

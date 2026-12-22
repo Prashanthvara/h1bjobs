@@ -11,7 +11,6 @@ export function getCompanyLocationOptions(companies: Company[]) {
 	return locationGroups(companies.map((company) => [company.location]));
 }
 
-/** Counts companies, so a value listed twice by one company counts once. */
 export function getCompanyOptions(companies: Company[], field: "jobtitles" | "department") {
 	return countedOptions(companies.flatMap((company) => [...new Set(splitList(company[field]))]));
 }
@@ -21,7 +20,6 @@ function matchesLocation(location: string, selected: string): boolean {
 	return type === "state" ? location.endsWith(value) : location === value;
 }
 
-/** Applies every filter except `skip`, which is how each dropdown counts its own options. */
 export function filterCompanies(
 	companies: Company[],
 	filters: CompanyFilters,

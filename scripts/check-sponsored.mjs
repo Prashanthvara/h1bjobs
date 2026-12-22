@@ -1,10 +1,7 @@
 #!/usr/bin/env node
-// Checks that every sponsored listing is still open on Mercor. Exits 1 if any is not.
-// Usage: npm run check:sponsored
 
 import { SPONSORED_JOBS } from "../src/lib/sponsoredJobs.ts";
 
-/** Returns why the listing is dead, or its live title and rate. */
 async function check(id) {
     let html;
     try {
@@ -27,7 +24,6 @@ async function check(id) {
     if (!role) return { reason: "listing not found in payload" };
     if (role.deletedAt) return { reason: "deleted" };
     if (role.status !== "active") return { reason: `status=${role.status}` };
-    // Closed listings keep status "active"; this flag is the real signal.
     if (role.disableApplications) return { reason: "applications closed" };
 
     const rate = role.rateMin != null ? `$${role.rateMin}-$${role.rateMax}/hr` : "rate n/a";

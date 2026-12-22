@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 
-/** Reads a file from /public, from disk while building and from the Worker's static files once deployed. */
 export async function readPublicFile(file: string): Promise<Buffer> {
 	try {
 		return await readFile(path.join(/* turbopackIgnore: true */ process.cwd(), "public", file));

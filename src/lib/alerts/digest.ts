@@ -45,14 +45,12 @@ function compareText(a: string, b: string): number {
 }
 
 function normalizeIsoForParse(iso: string): string {
-	// Postgres text output may use a space separator and short UTC offset (+00 / -05).
 	return iso
 		.trim()
 		.replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})/, "$1T$2")
 		.replace(/([+-]\d{2})$/, "$1:00");
 }
 
-// Date.parse handles timezone offsets but drops the last three digits of a Postgres timestamp.
 export function microseconds(iso: string): number {
 	if (!iso) return NaN;
 	const normalized = normalizeIsoForParse(iso);
@@ -245,7 +243,6 @@ function rankingOptionsForKind(kind: string): Pick<RankJobsOptions<DigestJob>, "
 	};
 }
 
-// A run shares one frozen job window. Cache only matched content, never personal links.
 export function createDigestBuilder(jobs: DigestJob[], siteUrl: string) {
 	const prepared = prepareCandidates(jobs);
 	const cache = new Map<string, Digest>();
@@ -303,7 +300,6 @@ function selectDigest(alerts: SubscriberAlert[], candidates: NormalizedCandidate
 	}
 
 	const limit = Math.min(total, orderedAlerts.length >= 2 ? 10 : 8);
-	// Each nonempty section gets at least one early slot, so none can take more than this.
 	const maxPerSection = Math.max(1, limit - (groups.length - 1));
 	const rankedGroups = groups.map(({ section, matches, alert }) => ({
 		section,
@@ -349,12 +345,10 @@ export function countPhrase(digest: Digest): string {
 	return `${digest.total} new ${countLabel(digest.total, label)}`;
 }
 
-/** Scraped text goes into a mail header here, so control characters must go. */
 function headerText(text: string | null | undefined): string {
 	return (text ?? "").replace(/\s+/g, " ").replace(/\p{Cc}/gu, "").trim();
 }
 
-/** The first listed job whose employer and title fit in the subject. */
 function leadFor(digest: Digest): { org: string; subject: string } | null {
 	const more = digest.total > 1 ? ` + ${digest.total - 1} more` : "";
 	for (const job of digest.sections.flatMap(section => section.jobs)) {
@@ -371,12 +365,10 @@ export function subjectFor(digest: Digest): string {
 	return leadFor(digest)?.subject ?? shorten(countPhrase(digest), SUBJECT_LIMIT);
 }
 
-/** Inbox preview text. Names employers the subject does not. */
 export function preheaderFor(digest: Digest): string {
 	if (digest.total <= 0 || !digest.sections.length) return "";
 	const lead = leadFor(digest);
 	const orgs = new Map<string, string>();
-	// One job from each section at a time, so every alert is represented.
 	const rounds = Math.max(...digest.sections.map(section => section.jobs.length));
 	for (let round = 0; round < rounds; round++) {
 		for (const section of digest.sections) {

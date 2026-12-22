@@ -9,24 +9,19 @@ export type LandingKind = "field" | "state" | "employer";
 export interface LandingPage {
 	kind: LandingKind;
 	name: string;
-	/** Everything after /jobs/, e.g. "research", "in/ohio", "at/yale-university". */
 	path: string;
 	count: number;
 }
 
 export type LandingJob = Pick<Job, "org" | "department" | "location">;
 
-/** Pages with fewer jobs still work, but aren't linked or in the sitemap: near-empty pages hurt the whole site's ranking. */
 export const MIN_LISTED_JOBS = 25;
-/** Below this, search engines are asked not to index the page. */
 export const MIN_INDEXED_JOBS = 10;
 
 export const PREFIXES: Record<LandingKind, string> = { field: "", state: "in/", employer: "at/" };
 
-/** Facilities jobs rarely meet the H-1B degree requirement, and "Other" means nothing to a visitor. */
 const EXCLUDED_FIELDS = new Set(["facilities", "other"]);
 
-/** normalizeOrgName gives spellings that should share a page the same address. */
 export const slugForName = (name: string) => normalizeOrgName(name).replaceAll(" ", "-");
 
 const STATE_SLUG_TO_CODE = new Map(
@@ -59,7 +54,6 @@ const pathFor = (kind: LandingKind, name: string) => PREFIXES[kind] + slugForNam
 
 const pathsFor = (kind: LandingKind, job: LandingJob) => [...new Set(namesFor(kind, job).map((name) => pathFor(kind, name)))];
 
-/** Every possible page, fields first, then states, then employers, each with the most jobs first. */
 export function getLandingPages(jobs: LandingJob[]): LandingPage[] {
 	return (Object.keys(PREFIXES) as LandingKind[]).flatMap((kind) => {
 		const counts = countValues(jobs.flatMap((job) => pathsFor(kind, job)));
@@ -86,7 +80,6 @@ export interface HiringEmployer {
 	name: string;
 	path: string;
 	count: number;
-	/** Undefined when the employer isn't in the company table. */
 	company?: Company;
 }
 

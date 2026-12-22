@@ -18,7 +18,6 @@ export type AlertResolution =
 	| {
 			status: "exact";
 			target: AlertTarget;
-			/** True when both criteria are valid but currently have zero matching jobs. */
 			noCurrentMatches?: boolean;
 	  }
 	| {
@@ -83,10 +82,6 @@ function formatUnsupportedList(items: string[]): string {
 	return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
 }
 
-/**
- * Resolves homepage filters into an explicit alert outcome without ever silently
- * broadening an unsupported search into "all jobs".
- */
 export function resolveHomeAlert(
 	filters: HomeFilters,
 	pages: LandingPage[],
@@ -182,7 +177,6 @@ export function resolveHomeAlert(
 	const dateRangeDropped = Boolean(dateRange);
 	const hasOnlyDateRange = dateRangeDropped && unsupported.length === 1;
 
-	// If valid field+state pairs exist, prefer those specific combinations first.
 	if (fieldPages.length > 0 && statePages.length > 0) {
 		for (const field of fieldPages) {
 			for (const state of statePages) {
@@ -191,8 +185,6 @@ export function resolveHomeAlert(
 		}
 	}
 
-	// Offer individual fields/states/employers when there isn't a single exact field+state match
-	// covering the visitor's supported selections.
 	const singleFieldStateCoversAll =
 		fieldPages.length === 1 && statePages.length === 1 && employerPages.length === 0;
 
@@ -260,9 +252,6 @@ export function resolveHomeAlert(
 	};
 }
 
-/**
- * Merges a landing page's fixed criterion with its local filters before resolving the alert.
- */
 export function resolveLandingAlert(
 	page: LandingPage,
 	filters: HomeFilters,

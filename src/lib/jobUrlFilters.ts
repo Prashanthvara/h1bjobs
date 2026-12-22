@@ -3,7 +3,6 @@ import type { JobFilterState } from "@/lib/jobTypes";
 
 export type JobUrlFilterValues = Pick<JobFilterState, "org" | "dateRange">;
 
-/** Reads `?org=` and `?range=`. An unusable value is dropped, leaving that filter off. */
 export function parseJobUrlFilters(params: URLSearchParams): JobUrlFilterValues {
 	const values: JobUrlFilterValues = {};
 

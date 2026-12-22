@@ -8,7 +8,6 @@ export interface RankingWeights {
 	affinityBoost: number;
 }
 
-/** Days of apparent age: an employer's second job ranks as if 1.2 days older, so newer batches still win. */
 export const DEFAULT_RANKING_WEIGHTS: RankingWeights = {
 	orgPenalty: 1.2,
 	deptPenalty: 0.6,
@@ -26,9 +25,7 @@ export interface RankJobsOptions<T extends RankableJob = Job> {
 	orgPenalty?: number;
 	deptPenalty?: number;
 	affinityBoost?: number;
-	/** 0..1: how well a job matches the visitor's stored profile. */
 	affinity?: ((job: T) => number) | null;
-	/** Stop after placing this many top jobs; matches the prefix of the full ranking. */
 	limit?: number;
 }
 
@@ -40,7 +37,6 @@ const MS_PER_DAY = 86_400_000;
 
 const MISSING_DATE_AGE = 1e6;
 
-/** NUL, so free-text names containing the separator can't merge two groups. */
 const GROUP_KEY_SEPARATOR = "\u0000";
 
 interface PlacementCounter {
@@ -49,9 +45,7 @@ interface PlacementCounter {
 
 interface RankItem<T extends RankableJob> {
 	job: T;
-	/** Age in days, minus any affinity boost. */
 	base: number;
-	/** Lower wins. */
 	tie: number;
 }
 
@@ -72,7 +66,6 @@ function postingTimestamp(value: RankableJob["job_posting_date"]): number | null
 	return Number.isNaN(parsed) ? null : parsed;
 }
 
-/** Breaks ties by job_id, so the result doesn't depend on input order. */
 function buildTiebreakRanks(jobs: RankableJob[]): number[] {
 	const order = jobs.map((_, index) => index);
 	order.sort((a, b) => {
@@ -98,13 +91,6 @@ function counterFor(counters: Map<string, PlacementCounter>, key: string): Place
 	return counter;
 }
 
-/**
- * Spreads the top of the list across employers and departments. Repeatedly places the job with the lowest
- * `age + orgPenalty * (employer's jobs placed) + deptPenalty * (department's jobs placed) - affinity boost`.
- *
- * Within one (employer, department) group the penalties are equal, so only each group's first remaining
- * job needs checking. That keeps 1000 jobs around 2ms, fast enough to rerun on every filter change.
- */
 export function rankJobs<T extends RankableJob>(jobs: T[], options: RankJobsOptions<T> = {}): T[] {
 	const count = jobs.length;
 	const {
@@ -125,7 +111,6 @@ export function rankJobs<T extends RankableJob>(jobs: T[], options: RankJobsOpti
 
 	const tiebreak = buildTiebreakRanks(jobs);
 
-	// Relative to the newest job rather than today, so a filtered list of old jobs still ranks sensibly.
 	let newest = 0;
 	for (const job of jobs) {
 		const timestamp = postingTimestamp(job.job_posting_date);
@@ -208,10 +193,6 @@ export function hasActiveJobFilters(state: JobFilterState): boolean {
 	);
 }
 
-/**
- * Filtering to one employer or department makes spreading across it pointless, so its penalty is dropped
- * and those results stay in date order.
- */
 export function resolveRankingOptions(state: JobFilterState): RankJobsOptions {
 	return {
 		orgPenalty: state.org ? 0 : DEFAULT_RANKING_WEIGHTS.orgPenalty,

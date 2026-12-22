@@ -2,7 +2,6 @@ const localPart = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
 const domainLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export function normalizeEmail(input: string): string | null {
-	// Check first because trimming and case folding can hide non-ASCII input.
 	if (/\P{ASCII}/u.test(input)) return null;
 	const email = input.trim().toLowerCase();
 	if (email.length > 254) return null;

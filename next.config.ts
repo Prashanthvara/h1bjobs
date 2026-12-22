@@ -10,9 +10,7 @@ const securityHeaders = [
 			"default-src 'self'",
 			// 'unsafe-inline' is an accepted risk (reviewed 2026-07-25): nonces would force every page to render per
 			// request. safeHref() covers the real threat. Revisit if the site adds login, forms, or user content.
-			// React Fast Refresh needs 'unsafe-eval' in dev.
 			`script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
-			// Radix UI sets inline styles.
 			"style-src 'self' 'unsafe-inline'",
 			"font-src 'self'",
 			"img-src 'self' data:",

@@ -9,7 +9,6 @@ import { buttonVariants } from "@/components/ui/button"
 export const Accordion = AccordionPrimitive.Root
 export const AccordionItem = AccordionPrimitive.Item
 
-/** Not a heading: it sits under the title of what it opens. */
 export function AccordionTrigger({ className, children, ...props }: ComponentProps<typeof AccordionPrimitive.Trigger>) {
     return (
         <AccordionPrimitive.Trigger

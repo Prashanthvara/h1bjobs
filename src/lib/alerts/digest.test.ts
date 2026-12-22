@@ -45,7 +45,6 @@ function seededShuffle<T>(items: T[], seed = 42): T[] {
 	return copy;
 }
 
-
 test("dedupes across alerts and prioritizes more specific alerts regardless of order", () => {
 	const shared = job("1", { org: "JHU", department: "Research" });
 	const jhuOnly = job("2", { org: "JHU", department: "Finance" });
@@ -133,7 +132,6 @@ test("only jobs newer than each alert's cutoff, assigning overlaps to more speci
 		[jhu.label, ["3", "1"]],
 	]);
 
-	// When the specific alert's cutoff excludes a job, the broader eligible alert still gets it.
 	const fallback = buildDigest([research, lateSpecific], [recent], site);
 	expect(fallback.sections.map((s) => [s.label, s.jobs.map((j) => j.job_id)])).toEqual([
 		[research.label, ["3"]],
@@ -141,7 +139,6 @@ test("only jobs newer than each alert's cutoff, assigning overlaps to more speci
 });
 
 test("ranks with posting date freshness, employer variety, and matches full rankJobs prefix", () => {
-	// Modeled on the December replay: 1 UF batch of 15 + 7 other employers, same posting date.
 	const ufBatch = Array.from({ length: 15 }, (_, i) =>
 		job(`uf-${String(i).padStart(2, "0")}`, { org: "University of Florida", job_posting_date: "2026-12-16" })
 	);
@@ -155,11 +152,9 @@ test("ranks with posting date freshness, employer variety, and matches full rank
 	expect(new Set(digest.sections[0].jobs.map((j) => j.org)).size).toBeGreaterThanOrEqual(6);
 	expect(digest.sections[0].jobs.map((j) => j.job_id)).toEqual(rankJobs(pool).slice(0, 8).map((j) => j.job_id));
 
-	// Shuffled input produces identical selection.
 	expect(buildDigest([allJobs], seededShuffle(pool, 99), site).sections[0].jobs.map((j) => j.job_id))
 		.toEqual(digest.sections[0].jobs.map((j) => j.job_id));
 
-	// Single employer still fills all 8 slots.
 	const oneEmployer = buildDigest([allJobs], ufBatch, site);
 	expect(oneEmployer).toMatchObject({ total: 15, shown: 8 });
 });

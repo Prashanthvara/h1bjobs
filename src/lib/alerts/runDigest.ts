@@ -13,7 +13,6 @@ async function sendDigest(deps: CronDeps, deliveryId: string, message: EmailMess
 	try {
 		result = await deps.send(message);
 	} catch {
-		// The provider may have accepted it. Let the claim RPC mark it unknown.
 		console.error("Digest send outcome unknown");
 		return "unknown";
 	}
@@ -76,7 +75,6 @@ async function processDeliveries(deps: CronDeps, runId: string, start: Date, job
 					replyTo: cfg.replyTo ?? undefined,
 				});
 			} catch {
-				// Nothing was handed to the provider, so this row can be failed safely.
 				console.error("Digest preparation failed for one subscriber");
 				pending.shift();
 				await db.finishDelivery({
@@ -127,7 +125,6 @@ export async function runDigest(deps: CronDeps) {
 
 	try {
 		const cutoff = await db.minCutoff({ runId });
-		// Even with no queued alerts, claiming expires stale sends before finishRun.
 		const jobs = cutoff ? await deps.fetchJobs(cutoff, cutoffAt) : [];
 		return await processDeliveries(deps, runId, start, jobs);
 	} finally {
@@ -167,7 +164,6 @@ export async function runWatchdog(deps: CronDeps): Promise<void> {
 	const lines: string[] = [];
 	if (!run?.completedAt) lines.push(`The digest for ${runDate} has not completed.`);
 	if (run) {
-		// An unknown delivery may never have arrived, so it counts against the run.
 		const bad = run.failed + run.unknown;
 		const total = run.sent + bad;
 		if (bad > 5 && bad > total * 0.05) {

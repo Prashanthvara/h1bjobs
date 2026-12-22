@@ -38,7 +38,6 @@ describe("fetchRecentJobOrgDates", () => {
 		vi.stubGlobal("fetch", async (input: string | URL | Request) => {
 			const params = new URL(input instanceof Request ? input.url : input).searchParams;
 			const from = Number(params.get("offset") ?? 0);
-			// Like Supabase, never more than 1000 rows at once.
 			return Response.json(table.slice(from, from + Math.min(Number(params.get("limit") ?? 1000), 1000)));
 		});
 

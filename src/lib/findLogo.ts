@@ -1,6 +1,5 @@
 import type { CompanySummary } from "@/lib/companyTypes";
 
-/** Exact name first, then the first company whose name contains, or is contained in, the job's. */
 export function findLogo(companies: CompanySummary[], org: string | null): string | null {
     if (!org) return null;
     const key = org.toLowerCase();

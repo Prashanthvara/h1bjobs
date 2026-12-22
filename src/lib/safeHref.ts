@@ -7,9 +7,7 @@ export function safeHref(url: string | null | undefined): string {
 
 	const trimmed = url.trim();
 	const normalized = trimmed
-		// Browsers ignore these, so "java\tscript:" would run and "/\t/evil.com" would leave the site.
 		.replace(/[\u0000-\u0020\u007f]/g, "")
-		// Browsers treat \ as /, so "/\evil.com" also leaves the site.
 		.replace(/\\/g, "/")
 		.toLowerCase();
 

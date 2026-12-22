@@ -75,7 +75,6 @@ test("matchesAlert agrees with jobsForPage and filterJobs across location and fi
 	expect(matchesAlert({ kind: "field_state", value: "research/in/florida" }, jobs[4])).toBe(false);
 	expect(matchesAlert({ kind: "field_state", value: "other/connecticut" }, jobs[2])).toBe(false);
 
-	// Valid combination with empty intersection (no Florida clinical care jobs in fixture).
 	const clinicalFl = resolveTarget("field_state", "clinical-care/florida", pages);
 	expect(clinicalFl).toEqual({
 		kind: "field_state",

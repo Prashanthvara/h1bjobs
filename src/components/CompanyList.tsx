@@ -125,7 +125,6 @@ function MobileSummary({ company, jobCount }: CardProps) {
                 </div>
             </div>
             <div className="flex flex-wrap items-center gap-x-3">
-                {/* Lines the first icon up with the text, past its tap area. */}
                 <div className="-ml-3.5"><Socials company={company} /></div>
                 <Tags company={company} />
             </div>
@@ -144,7 +143,6 @@ function DesktopSummary({ company, jobCount }: CardProps) {
             <div className="row-span-3 self-start"><Logo company={company} className="size-20" iconClass="size-8" /></div>
 
             <h3 className="col-start-2 row-start-1 text-lg font-semibold text-ink">{company.name}</h3>
-            {/* The negative margins keep 44px tap areas from spreading the rows apart. */}
             <div className="col-start-2 row-start-2 -my-1.5 flex items-center gap-3 text-sm text-ink-muted">
                 <p className="flex items-center gap-1.5 whitespace-nowrap">
                     <MapPin aria-hidden className="size-4" />
@@ -163,7 +161,6 @@ function DesktopSummary({ company, jobCount }: CardProps) {
     );
 }
 
-/** What "Read More" opens. */
 export function CompanyDetails({ company }: { company: Company }) {
     const careers = <>{company.name} Careers</>;
     const careersLink = (
@@ -226,7 +223,6 @@ export function CompanyList({ companies, jobCounts }: { companies: Company[]; jo
     if (companies.length === 0) return <NoMatches subject="employers" />;
 
     return (
-        // The gap leaves room for the button on each card's bottom edge.
         <div className="flex flex-col gap-9">
             {companies.map((company) => (
                 <Accordion key={company.id} type="single" collapsible className="w-full">

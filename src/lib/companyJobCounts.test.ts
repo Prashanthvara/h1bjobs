@@ -31,7 +31,6 @@ describe("buildCompanyJobCounts", () => {
 	});
 
 	it("links to the employer page", () => {
-		// The company table says "The Stanford University"; the page address drops "The".
 		expect(count(["Stanford University", daysAgo(1)]).c1.path).toBe("at/stanford-university");
 	});
 

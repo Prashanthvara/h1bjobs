@@ -14,7 +14,6 @@ export async function POST(request: Request) {
 		const result = await handleUnsubscribe(token, form, { db, cfg, now: () => new Date() });
 		return actionResponse(result, cfg.siteUrl);
 	} catch (error) {
-		// One-click clients treat a 5xx as "retry later", which is the right answer to an outage.
 		if (oneClick) throw error;
 		console.error("Alert request failed");
 		return Response.redirect(new URL("/alerts/unsubscribe?error=1", request.url), 303);

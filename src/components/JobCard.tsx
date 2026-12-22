@@ -16,12 +16,10 @@ const APPLY = "w-full sm:w-24";
 interface CardLayoutProps {
     className?: string;
     title: string | null;
-    /** "New" or "Sponsored", after the title. */
     label?: ReactNode;
     org: string | null;
     logoUrl: string | null;
     showEmployer?: boolean;
-    /** Place and date. */
     details: ReactNode;
     fields?: string[];
     skills: string[];
@@ -54,7 +52,6 @@ function CardLayout({ className, title, label, org, logoUrl, showEmployer = true
                 </div>
             )}
             <div className="min-w-0 wrap-anywhere">
-                {/* Inline, so the label follows the title's last word. */}
                 <div className="text-lg leading-6">
                     <h3 className="mr-1 inline font-semibold text-ink">{title || "Job title not listed"}</h3>
                     {label && <> {label}</>}
@@ -100,13 +97,9 @@ function formatPlace(location: Job["location"]) {
 interface JobCardProps {
     job: Job;
     logoUrl: string | null;
-    /** From getToday() on the server. */
     today: string;
-    /** The page the card is on, as counted by trackApply. */
     source: string;
-    /** Off on an employer's own page, where every card would repeat the same name and logo. */
     showEmployer?: boolean;
-    /** Off on a field's own page. */
     showField?: boolean;
 }
 

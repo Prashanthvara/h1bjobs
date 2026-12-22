@@ -4,10 +4,8 @@ import { departmentStyle } from "./departmentColors";
 import { getLandingPages, hiringEmployers, jobsForPage, type LandingPage } from "./landingPages";
 import { fetchCompanies, fetchRecentVisaJobs } from "./siteData";
 
-/** Cached so a page and its metadata share one read. */
 export const loadLandingPage = cache(async (path: string) => {
 	const [recent, companies] = await Promise.all([fetchRecentVisaJobs(), fetchCompanies()]);
-	// Throwing keeps the last good page live; rendering would cache the error for a day.
 	const error = recent.error ?? companies.error;
 	if (error) throw new Error(`Refusing to cache an error page for /jobs/${path}: ${error}`);
 

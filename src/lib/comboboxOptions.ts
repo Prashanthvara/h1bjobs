@@ -1,7 +1,5 @@
-/** Rendering all ~2,250 skills at once took about 500ms on a throttled CPU. */
 export const MAX_VISIBLE_OPTIONS = 50;
 
-/** Caps after searching, so typing reaches every option. A selected option past the cap moves to the top. */
 export function getVisibleOptions<T extends { value: string; label: string }>(
 	options: readonly T[],
 	query: string,

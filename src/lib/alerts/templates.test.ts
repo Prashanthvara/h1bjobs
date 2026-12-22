@@ -10,7 +10,6 @@ const manageUrl = site + "/alerts/manage?t=m.token";
 const unsubscribePageUrl = site + "/alerts/unsubscribe?t=u.token";
 const oneClickUrl = site + "/api/alerts/unsubscribe?t=u.token";
 const date = new Date("2026-12-21T11:00:00Z");
-// "H-1B" is wrapped to stay on one line. Ignore that when checking copy.
 const plain = (html: string) => html.replaceAll('<span style="white-space:nowrap">H-1B</span>', "H-1B");
 const options = { to, date, labels: [label], manageUrl, unsubscribePageUrl, oneClickUrl };
 
@@ -140,7 +139,6 @@ test("every email uses the website's font, sizes and weights", () => {
 		for (const size of values("font-size")) expect(["0", "14px", "16px", "18px", "20px", "36px"]).toContain(size);
 		for (const weight of values("font-weight")) expect(["400", "600", "700"]).toContain(weight);
 		expect(body).not.toContain("italic");
-		// Some mail apps do not pass a font down into nested tables, so each size must bring its own.
 		for (const [style] of body.matchAll(/style="[^"]*font-size:[1-9][^"]*"/g)) expect(style).toContain("font-family");
 	}
 });

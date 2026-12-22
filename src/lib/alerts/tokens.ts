@@ -12,7 +12,6 @@ export async function hashToken(token: string): Promise<string> {
 }
 
 export async function newConfirmToken(): Promise<{ token: string; hash: string }> {
-	// Export 32 random bytes from a fresh 256-bit WebCrypto key.
 	const key = await subtle.generateKey({ ...hmac, length: 256 }, true, ["sign"]);
 	const token = base64url(new Uint8Array(await subtle.exportKey("raw", key)));
 	return { token, hash: await hashToken(token) };
@@ -32,7 +31,6 @@ async function verify(payload: string, signature: string, secret: string): Promi
 	if (!/^[A-Za-z0-9_-]{43}$/.test(signature)) return false;
 	const raw = atob(signature.replace(/-/g, "+").replace(/_/g, "/") + "=");
 	const bytes = Uint8Array.from(raw, (char) => char.charCodeAt(0));
-	// Reject noncanonical padding bits before WebCrypto compares the MAC.
 	if (base64url(bytes) !== signature) return false;
 	const key = await hmacKey(secret, "verify");
 	return subtle.verify("HMAC", key, bytes, encoder.encode(payload));

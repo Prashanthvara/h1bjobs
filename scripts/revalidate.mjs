@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Purges the cached pages, then checks that the regenerated ones match Supabase.
-// Exits 1 on any failure, including a purge that succeeds without changing the pages.
-// Usage: npm run revalidate [-- https://some-preview.example]
-// Needs REVALIDATE_SECRET, SUPABASE_URL, and SUPABASE_ANON_KEY.
 
 import { setTimeout as sleep } from "node:timers/promises";
 import { fail, required } from "./env.mjs";
@@ -50,7 +46,6 @@ async function expectedState() {
     return { companies: companies.length, newestJob: newest?.job_posting_date ?? null };
 }
 
-// Reads the data embedded in each page rather than its markup, so restyling can't break this.
 async function siteState() {
     const home = await request(`${siteUrl}/`);
     const companies = await request(`${siteUrl}/companies`);
@@ -70,7 +65,6 @@ const purge = await requestJson(`${siteUrl}/api/revalidate`, {
 if (purge.revalidated !== true) fail(`revalidate: purge rejected: ${JSON.stringify(purge)}`);
 console.log(`Purged ${siteUrl} (at ${purge.at ?? "unknown"})`);
 
-// The first request can still get the old page while the new one is being built.
 for (let attempt = 1; ; attempt++) {
     const actual = await siteState();
     if (actual.companies === expected.companies && actual.newestJob === expected.newestJob) {

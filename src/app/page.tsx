@@ -6,7 +6,6 @@ import { getLandingPages, isListed } from "@/lib/landingPages";
 import { fetchCompanySummaries, fetchRecentVisaJobs, fetchVisaJobCount } from "@/lib/siteData";
 import { getToday } from "@/lib/today";
 
-// A backstop: the scraper normally refreshes this page through POST /api/revalidate.
 export const revalidate = 3600;
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -18,7 +17,6 @@ export default async function HomePage() {
 		fetchVisaJobCount(),
 	]);
 
-	// Throwing keeps the last good page live; rendering would cache the error for an hour.
 	if (jobs.error) throw new Error(`Refusing to cache an error page for the home route: ${jobs.error}`);
 	if (jobCount.error) console.error("visa job count query failed:", jobCount.error);
 	if (companies.error) console.error("company summary query failed:", companies.error);

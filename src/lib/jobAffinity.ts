@@ -3,7 +3,6 @@ import { normalizeOrgName } from "@/lib/orgName";
 import { splitList } from "@/lib/facets";
 import { normalizeJobLocations } from "@/lib/jobFilterUtils";
 
-/** localStorage, not a cookie: reading a cookie would stop the home page from being cached. Bump v1 if the shape changes. */
 export const AFFINITY_STORAGE_KEY = "h1b:affinity:v1";
 
 export const AFFINITY_HALF_LIFE_DAYS = 14;
@@ -20,7 +19,6 @@ const FACETS: readonly AffinityFacet[] = ["orgs", "departments", "locations", "k
 
 export interface AffinityProfile {
 	v: 1;
-	/** When the weights were last written, in epoch ms. */
 	updated: number;
 	orgs: Record<string, number>;
 	departments: Record<string, number>;
@@ -28,7 +26,6 @@ export interface AffinityProfile {
 	keywords: Record<string, number>;
 }
 
-/** Employers use the normalized name, so a saved preference matches every spelling. */
 function storageKeyFor(facet: AffinityFacet, value: string): string {
 	const trimmed = value.trim();
 	if (!trimmed) return "";
@@ -78,7 +75,6 @@ function defaultStorage(): Storage | null {
 	}
 }
 
-/** Null when there is nothing usable. Storage access can throw, e.g. in Safari private mode. */
 export function readAffinityProfile(
 	storage: Storage | null = defaultStorage(),
 	now: number = Date.now()
@@ -117,7 +113,6 @@ export function readAffinityProfile(
 	return isEmpty(decayed) ? null : decayed;
 }
 
-/** Pass only explicit filter choices: search text may be personal. */
 export function recordAffinitySignal(
 	facet: AffinityFacet,
 	value: string,
@@ -138,7 +133,6 @@ export function recordAffinitySignal(
 	try {
 		storage.setItem(AFFINITY_STORAGE_KEY, JSON.stringify(capped));
 	} catch {
-		// Storage is full or disabled. Losing a preference is fine.
 	}
 }
 
@@ -157,7 +151,6 @@ function facetValuesOf(job: Job, facet: AffinityFacet): string[] {
 	}
 }
 
-/** Averages the four facets, each scaled by its own strongest weight, so the score stays within 0..1. */
 export function buildAffinityFn(profile: AffinityProfile): (job: Job) => number {
 	const maxima = new Map<AffinityFacet, number>();
 	for (const facet of FACETS) {

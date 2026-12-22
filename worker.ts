@@ -6,7 +6,6 @@ import { handleEmailEvents } from "@/lib/alerts/events";
 import { fetchNewJobs, newestFirstSeen } from "@/lib/alerts/jobs";
 import { createSender } from "@/lib/alerts/sendEmail";
 
-// https://opennext.js.org/cloudflare/howtos/custom-worker
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore generated at build time
 import { default as handler } from "./.open-next/worker.js";
@@ -45,7 +44,6 @@ export default {
 						Date.now() - Date.parse(latest) > 30 * 3_600_000;
 				}
 				if (failing) throw new Error("Alert delivery needs attention");
-				// External dead-man check. Missing pings also detect cron or database outages.
 				if (typeof vars.ALERTS_HEARTBEAT_URL === "string") {
 					const url = new URL(vars.ALERTS_HEARTBEAT_URL);
 					if (url.protocol !== "https:" || !(await fetch(url, {

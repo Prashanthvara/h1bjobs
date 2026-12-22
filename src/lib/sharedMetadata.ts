@@ -6,9 +6,7 @@ interface RouteMetadataInput {
 	title: string;
 	description: string;
 	path: string;
-	/** Shorter title for social cards. */
 	socialTitle?: string;
-	/** Which picture under /og to show. */
 	preview: string;
 }
 

@@ -1,7 +1,3 @@
-/**
- * Dates are "YYYY-MM-DD" strings, like job_posting_date, so they compare correctly as text.
- * Pacific is the last mainland US zone to change day, so US visitors don't lose "New" labels mid-afternoon.
- */
 const pacificDate = new Intl.DateTimeFormat("en-CA", {
 	timeZone: "America/Los_Angeles",
 	year: "numeric",
