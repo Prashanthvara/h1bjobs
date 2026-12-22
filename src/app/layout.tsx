@@ -4,12 +4,12 @@ import "./globals.css";
 import { getSiteUrl } from "@/lib/siteUrl";
 import { CloudflareAnalytics } from "@/components/CloudflareAnalytics";
 import { PageShell } from "@/components/PageShell";
-import { OG_IMAGE } from "@/lib/sharedMetadata";
-import { SITE_NAME } from "@/lib/copy";
+import { SITE_NAME, TAGLINE } from "@/lib/copy";
+import { previewImage } from "@/lib/linkPreview";
 
 const normalizedSiteUrl = getSiteUrl();
 
-const TITLE = `${SITE_NAME} — Your Alternative Path to H-1B Sponsorship`;
+const TITLE = `${SITE_NAME} — ${TAGLINE}`;
 const DESCRIPTION =
 	"Discover visa-sponsored roles at cap-exempt universities, research institutes, and non-profits. Get your H-1B sponsored while making a real-world impact.";
 
@@ -20,36 +20,39 @@ const outfit = Outfit({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-	metadataBase: new URL(normalizedSiteUrl),
-	title: TITLE,
-	description: DESCRIPTION,
-	icons: {
-		icon: THEMES.flatMap(({ theme, media }) =>
-			["16x16", "32x32"].map((sizes) => ({
-				url: `/favicons/favicon-${theme}-${sizes.split("x")[0]}.png`,
-				sizes,
-				type: "image/png",
-				media,
-			}))
-		),
-		apple: THEMES.map(({ theme, media }) => ({ url: `/favicons/favicon-${theme}-192.png`, sizes: "192x192", media })),
-	},
-	openGraph: {
+export function generateMetadata(): Metadata {
+	const image = previewImage("home", SITE_NAME);
+	return {
+		metadataBase: new URL(normalizedSiteUrl),
 		title: TITLE,
 		description: DESCRIPTION,
-		url: normalizedSiteUrl,
-		siteName: SITE_NAME,
-		images: [OG_IMAGE],
-		type: "website",
-	},
-	twitter: {
-		card: "summary_large_image",
-		title: TITLE,
-		description: DESCRIPTION,
-		images: [OG_IMAGE.url],
-	},
-};
+		icons: {
+			icon: THEMES.flatMap(({ theme, media }) =>
+				["16x16", "32x32"].map((sizes) => ({
+					url: `/favicons/favicon-${theme}-${sizes.split("x")[0]}.png`,
+					sizes,
+					type: "image/png",
+					media,
+				}))
+			),
+			apple: THEMES.map(({ theme, media }) => ({ url: `/favicons/favicon-${theme}-192.png`, sizes: "192x192", media })),
+		},
+		openGraph: {
+			title: TAGLINE,
+			description: DESCRIPTION,
+			url: normalizedSiteUrl,
+			siteName: SITE_NAME,
+			images: [image],
+			type: "website",
+		},
+		twitter: {
+			card: "summary_large_image",
+			title: TAGLINE,
+			description: DESCRIPTION,
+			images: [image],
+		},
+	};
+}
 
 export default function RootLayout({
   children,

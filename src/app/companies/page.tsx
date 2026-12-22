@@ -8,12 +8,13 @@ import { fetchCompanies, fetchRecentJobOrgDates, fetchVisaJobCount } from "@/lib
 // A backstop: the scraper normally refreshes this page through POST /api/revalidate.
 export const revalidate = 3600;
 
-export const metadata = routeMetadata({
+export const generateMetadata = () => routeMetadata({
 	title: "H-1B Cap-Exempt Employers — Universities, Research Institutes & Nonprofits",
 	socialTitle: "H-1B Cap-Exempt Employers",
 	description:
 		"Browse H-1B cap-exempt employers that can sponsor a visa without the lottery. See past approvals, the fields actively hiring, and why each organization qualifies as cap-exempt.",
 	path: "/companies",
+	preview: "employers",
 });
 
 export default async function CompaniesPage() {

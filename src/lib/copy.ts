@@ -1,5 +1,8 @@
 /** Words the site repeats, so every page says them the same way. */
 export const SITE_NAME = "H1B Cap Exempt Jobs";
+export const TAGLINE = "Your Alternative Path to H-1B Sponsorship";
+/** The promise on every link preview picture. */
+export const HOOK = "Your H-1B plan B.";
 
 export const TERMS = {
 	/** The menu links and the tab that lead to /companies. */

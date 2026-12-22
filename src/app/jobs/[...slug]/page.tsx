@@ -1,6 +1,4 @@
-import { cache } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { BrowseJobs } from "@/components/BrowseJobs";
 import { Container } from "@/components/Container";
 import { LandingJobs } from "@/components/LandingJobs";
@@ -8,22 +6,20 @@ import { SponsorshipRecord, WhosHiring } from "@/components/LandingSidebar";
 import { PageHeader } from "@/components/PageHeader";
 import { SponsorshipFaq } from "@/components/SponsorshipFaq";
 import { UnbrokenTerms } from "@/components/UnbrokenTerms";
-import { departmentStyle } from "@/lib/departmentColors";
 import { countLabel } from "@/lib/copy";
 import { findLogo } from "@/lib/findLogo";
 import { filterJobsByDateRange } from "@/lib/jobFilterUtils";
 import { rankJobs, resolveRankingOptions } from "@/lib/jobRanking";
 import {
 	getLandingPages,
-	hiringEmployers,
 	isListed,
-	jobsForPage,
 	MIN_INDEXED_JOBS,
 	type LandingPage,
 } from "@/lib/landingPages";
+import { landingColors, loadLandingPage } from "@/lib/landingPageData";
 import { normalizeOrgName } from "@/lib/orgName";
 import { routeMetadata } from "@/lib/sharedMetadata";
-import { fetchCompanies, fetchRecentLandingJobs, fetchRecentVisaJobs } from "@/lib/siteData";
+import { fetchRecentLandingJobs } from "@/lib/siteData";
 import { getToday } from "@/lib/today";
 
 // Longer than the home page's hour because there are about 40 of these and each reads every recent job.
@@ -39,21 +35,6 @@ export async function generateStaticParams() {
 	if (error) throw new Error(`Could not list landing pages: ${error}`);
 	return getLandingPages(rows).filter(isListed).map(({ path }) => ({ slug: path.split("/") }));
 }
-
-/** Cached so the page and its metadata share one read. */
-const loadPage = cache(async (path: string) => {
-	const [recent, companies] = await Promise.all([fetchRecentVisaJobs(), fetchCompanies()]);
-	// Throwing keeps the last good page live; rendering would cache the error for a day.
-	const error = recent.error ?? companies.error;
-	if (error) throw new Error(`Refusing to cache an error page for /jobs/${path}: ${error}`);
-
-	const pages = getLandingPages(recent.rows);
-	const page = pages.find((candidate) => candidate.path === path);
-	if (!page) notFound();
-
-	const jobs = jobsForPage(recent.rows, page);
-	return { page, pages, jobs, employers: hiringEmployers(jobs, companies.rows), companies: companies.rows };
-});
 
 function copyFor({ kind, name }: LandingPage) {
 	switch (kind) {
@@ -79,7 +60,7 @@ function copyFor({ kind, name }: LandingPage) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-	const { page, employers } = await loadPage((await params).slug.join("/"));
+	const { page, employers } = await loadLandingPage((await params).slug.join("/"));
 	const { heading, title, intro } = copyFor(page);
 	const from = page.kind === "employer" ? "" : ` from ${countLabel(employers.length, "employer", "employers")}`;
 	return {
@@ -88,18 +69,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 			socialTitle: heading,
 			description: `${countLabel(page.count, "recent opening", "recent openings")}${from}. ${intro}`,
 			path: `/jobs/${page.path}`,
+			preview: `jobs/${page.path}`,
 		}),
 		...(page.count < MIN_INDEXED_JOBS && { robots: { index: false, follow: true } }),
 	};
 }
 
 export default async function LandingRoute({ params }: Props) {
-	const { page, pages, jobs, employers, companies } = await loadPage((await params).slug.join("/"));
+	const { page, pages, jobs, employers, companies } = await loadLandingPage((await params).slug.join("/"));
 	const { heading, intro } = copyFor(page);
 	const { kind, name, path, count } = page;
 
-	const { backgroundColor: tint, color: accent } =
-		kind === "field" ? departmentStyle(name) : { backgroundColor: "#ECECEF", color: "#0A0A0A" };
+	const { backgroundColor: tint, color: accent } = landingColors(page);
 	const today = getToday();
 	const addedThisWeek = filterJobsByDateRange("7d", jobs, today).length;
 	const company = kind === "employer" ? employers[0]?.company : undefined;

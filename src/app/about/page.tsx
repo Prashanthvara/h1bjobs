@@ -1,17 +1,17 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/Container";
 import { PageHeader } from "@/components/PageHeader";
 import { UnbrokenTerms } from "@/components/UnbrokenTerms";
 import { buttonVariants } from "@/components/ui/button";
 import { SITE_NAME } from "@/lib/copy";
+import { routeMetadata } from "@/lib/sharedMetadata";
 
-export const metadata: Metadata = {
+export const generateMetadata = () => routeMetadata({
 	title: `About ${SITE_NAME}`,
-	alternates: {
-		canonical: "/about",
-	},
-};
+	description: "Who the site is for, where its jobs come from, and how each one is checked for H-1B sponsorship.",
+	path: "/about",
+	preview: "about",
+});
 
 const HEADING = "pt-6 text-2xl font-bold tracking-tight";
 
