@@ -41,13 +41,13 @@ function fakeDeps() {
 	return { deps, db, send, pending, verifyTurnstile };
 }
 
-test("subscribe returns identical 200 for new, existing, suppressed and disposable addresses", async () => {
+test("subscribe returns identical 200 for new, existing and suppressed addresses", async () => {
 	const { deps, db, send, pending } = fakeDeps();
 	db.subscribe.mockResolvedValueOnce(reservation)
 		.mockResolvedValueOnce({ ...reservation, action: "none" })
 		.mockResolvedValueOnce({ ...reservation, action: "none", alertId: null, subscriberId: null })
 		.mockResolvedValueOnce({ ...reservation, action: "queue" });
-	for (const email of ["new@jhu.edu", "existing@jhu.edu", "blocked@jhu.edu", "queued@jhu.edu", "a@mailinator.com"]) {
+	for (const email of ["new@jhu.edu", "existing@jhu.edu", "blocked@jhu.edu", "queued@jhu.edu"]) {
 		const result = await handleSubscribe({ ...signup, email }, ip, deps);
 		expect(result.status).toBe(200);
 		expect(JSON.stringify(result.json)).toBe('{"ok":true}');

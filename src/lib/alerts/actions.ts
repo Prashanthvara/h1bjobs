@@ -1,6 +1,6 @@
 import type { AlertsConfig } from "@/lib/alerts/config";
 import type { AlertsDb } from "@/lib/alerts/db";
-import { isDisposable, normalizeEmail } from "@/lib/alerts/email";
+import { normalizeEmail } from "@/lib/alerts/email";
 import { ipRange } from "@/lib/alerts/ip";
 import { resolveTarget } from "@/lib/alerts/target";
 import { confirmationEmail, founderEmail } from "@/lib/alerts/templates";
@@ -63,7 +63,7 @@ export async function handleSubscribe(body: unknown, ip: string, deps: ActionDep
 	if (website) return accepted;
 	if (typeof turnstileToken !== "string" || !turnstileToken) return { status: 422, json: { ok: false } };
 	const address = normalizeEmail(email);
-	if (!address || isDisposable(address)) return accepted;
+	if (!address) return accepted;
 	if (deps.recipients && !deps.recipients.includes(address)) return accepted;
 
 	try {

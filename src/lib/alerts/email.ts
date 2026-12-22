@@ -1,5 +1,3 @@
-import { DISPOSABLE_DOMAINS } from "@/lib/alerts/disposableDomains";
-
 const localPart = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/;
 const domainLabel = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -16,19 +14,6 @@ export function normalizeEmail(input: string): string | null {
 	const labels = domain.split(".");
 	if (labels.length < 2 || !labels.every((label) => domainLabel.test(label))) return null;
 	return email;
-}
-
-export function emailDomain(email: string): string {
-	return email.slice(email.lastIndexOf("@") + 1).toLowerCase();
-}
-
-export function isDisposable(email: string): boolean {
-	let domain = emailDomain(email);
-	while (domain.includes(".")) {
-		if (DISPOSABLE_DOMAINS.has(domain)) return true;
-		domain = domain.slice(domain.indexOf(".") + 1);
-	}
-	return false;
 }
 
 const domainCorrections = new Map([

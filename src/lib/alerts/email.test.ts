@@ -1,10 +1,9 @@
 import { expect, test } from "vitest";
-import { emailDomain, isDisposable, normalizeEmail, suggestEmail } from "@/lib/alerts/email";
+import { normalizeEmail, suggestEmail } from "@/lib/alerts/email";
 
 test("normalizes case and whitespace", () => {
 	expect(normalizeEmail("  A.Kumar@JHU.edu ")).toBe("a.kumar@jhu.edu");
 	expect(normalizeEmail("\tA+Jobs@Mail.JHU.edu ")).toBe("a+jobs@mail.jhu.edu");
-	expect(emailDomain("a+jobs@mail.jhu.edu")).toBe("mail.jhu.edu");
 });
 
 test("rejects non-ASCII look-alikes", () => {
@@ -27,15 +26,6 @@ test("limits the entire address to 254 ASCII characters", () => {
 	const address = "a@" + ("b".repeat(62) + ".").repeat(3) + "c".repeat(63);
 	expect(normalizeEmail(address)).toBe(address);
 	expect(normalizeEmail("x" + address)).toBeNull();
-});
-
-test("disposable domains and their subdomains are blocked, relays are not", () => {
-	expect(isDisposable("x@mailinator.com")).toBe(true);
-	expect(isDisposable("x@sub.mailinator.com")).toBe(true);
-	expect(isDisposable("x@deep.sub.MAILINATOR.com")).toBe(true);
-	expect(isDisposable("x@mailinator.com.example.org")).toBe(false);
-	expect(isDisposable("x@privaterelay.appleid.com")).toBe(false);
-	expect(isDisposable("x@gmail.com")).toBe(false);
 });
 
 test("suggests common domain typos", () => {
