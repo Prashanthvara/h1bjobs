@@ -9,8 +9,11 @@ export const COMPANY_SUMMARY_COLUMNS = ["name", "logo_url"] as const;
 
 type Column = (typeof COMPANY_COLUMNS)[number];
 
-export type Company = Record<Exclude<Column, "h1b_approvals" | "exemptiondetails">, string> & {
-	h1b_approvals: number;
+export type Company = Record<Exclude<Column, "h1b_approvals" | "approvals_year" | "jobtitles" | "exemptiondetails">, string> & {
+	/** These three are null for an employer without figures. 0 is a real count. */
+	h1b_approvals: number | null;
+	approvals_year: string | null;
+	jobtitles: string | null;
 	/** Null or empty until someone writes it. */
 	exemptiondetails: string | null;
 };

@@ -198,7 +198,8 @@ export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWee
 
     return (
         <section id="jobs" aria-labelledby="jobs-heading" className="scroll-mt-20">
-            <h2 id="jobs-heading" className="sr-only">Jobs</h2>
+            {/* Focused by usePagedList after a page change. */}
+            <h2 id="jobs-heading" tabIndex={-1} className="sr-only outline-none">Jobs</h2>
             <Suspense fallback={null}>
                 <LandingStateParamSync onStateParam={handleStateParam} />
             </Suspense>

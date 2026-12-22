@@ -91,6 +91,7 @@ describe("JobCard", () => {
             const markup = render({ url });
             expect(markup).not.toContain("<a ");
             expect(markup).toMatch(/<button[^>]* disabled=""[^>]*>Apply<\/button>/);
+            expect(markup).toMatch(/<button[^>]* aria-label="Apply: Research Scientist at Yale University"/);
         }
     });
 

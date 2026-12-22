@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Company } from "@/lib/companyTypes";
+import { CompanyJobCount } from "./CompanyJobCount";
 import { CompanyDetails, CompanyList } from "./CompanyList";
-import { SponsorshipRecord } from "./LandingSidebar";
+import { SponsorshipRecord, WhosHiring } from "./LandingSidebar";
 
 const company = (exemptiondetails: string | null): Company => ({
     id: "1", name: "Yale", location: "New Haven, CT", h1b_approvals: 5, approvals_year: "FY2024", website: "", careers_url: "https://yale.edu",
@@ -52,5 +53,42 @@ describe("an employer card's approvals", () => {
     it("reads the same on phones and desktop", () => {
         expect(approvalsOn(1234)).toEqual(["1,234 H-1B approvals (2025)", "1,234 H-1B approvals (2025)"]);
         expect(approvalsOn(1)).toEqual(["1 H-1B approval (2025)", "1 H-1B approval (2025)"]);
+        expect(approvalsOn(0)).toEqual(["0 H-1B approvals (2025)", "0 H-1B approvals (2025)"]);
     });
+});
+
+describe("an employer without figures", () => {
+    const cardFor = (missing: Partial<Company>) =>
+        textOf(renderToStaticMarkup(<CompanyList companies={[{ ...company(null), ...missing }]} jobCounts={{}} />));
+    const rowFor = (missing: Partial<Company>) => {
+        const employer = { name: "Yale", path: "at/yale", count: 3, company: { ...company(null), ...missing } };
+        return textOf(renderToStaticMarkup(<WhosHiring employers={[employer]} jobLabel="Jobs" accent="#0A0A0A" />));
+    };
+
+    it("has no approvals label", () => {
+        const missing = { h1b_approvals: null, approvals_year: null };
+        for (const text of [cardFor(missing), rowFor(missing)]) {
+            expect(text).toContain("Yale");
+            expect(text).not.toMatch(/approval|null/i);
+        }
+    });
+
+    it("keeps the approvals, even 0, when only the year is missing", () => {
+        const missing = { h1b_approvals: 0, approvals_year: null };
+        for (const text of [cardFor(missing), rowFor(missing)]) {
+            expect(text).toContain("0 H-1B approvals");
+            expect(text).not.toMatch(/null|\(\)|reported year/);
+        }
+    });
+
+    it("has no list of roles", () => {
+        const details = textOf(renderToStaticMarkup(<CompanyDetails company={{ ...company(null), jobtitles: null }} />));
+        expect(details).not.toContain("Common Job Roles Sponsored");
+        expect(details).toContain("Fields Actively Hiring:Research");
+    });
+});
+
+it("doesn't load every employer's page while the list scrolls", () => {
+    const link = CompanyJobCount({ count: { org: "Yale", path: "at/yale", open: 3, recent: 1 } });
+    expect(link.props).toMatchObject({ href: "/jobs/at/yale", prefetch: false });
 });

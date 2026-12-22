@@ -108,7 +108,7 @@ export default async function LandingRoute({ params }: Props) {
 	const figures = [
 		{ value: count, label: count === 1 ? "job" : "jobs", detail: "in the last 30 days" },
 		...(kind === "employer" ? [] : [{ value: employers.length, label: employers.length === 1 ? "employer" : "employers", detail: "hiring" }]),
-		...(approvals > 0 ? [{ value: approvals, label: "H-1B approvals", detail: company ? `in ${company.approvals_year}` : "between them" }] : []),
+		...(approvals > 0 ? [{ value: approvals, label: "H-1B approvals", detail: company ? company.approvals_year && `in ${company.approvals_year}` : "between them" }] : []),
 	];
 
 	const jobOrgs = new Set(jobs.map((job) => normalizeOrgName(job.org)).filter(Boolean));
@@ -135,7 +135,7 @@ export default async function LandingRoute({ params }: Props) {
 				<dl className="flex flex-wrap gap-x-8 gap-y-3 xl:gap-x-12">
 					{figures.map(({ value, label, detail }) => (
 						<div key={label} className="flex flex-col-reverse xl:flex-row-reverse xl:items-baseline xl:gap-2">
-							<dt className="text-sm xl:text-base"><UnbrokenTerms>{label}</UnbrokenTerms><span className="hidden xl:inline"> {detail}</span></dt>
+							<dt className="text-sm xl:text-base"><UnbrokenTerms>{label}</UnbrokenTerms>{detail && <span className="hidden xl:inline"> {detail}</span>}</dt>
 							<dd className="text-2xl font-bold leading-7 tabular-nums">{value.toLocaleString("en-US")}</dd>
 						</div>
 					))}

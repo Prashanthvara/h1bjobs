@@ -33,6 +33,7 @@ const EXTRA_PAGES = { "/privacy": 200, "/jobs/nope": 404, "/alerts/manage": 200,
 export const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const BLOCKED = ["*/api/alerts/*", "*challenges.cloudflare.com*", "*cloudflareinsights*"];
 const TABS = 5;
+const LOAD_TIMEOUT = 15_000;
 const EXAMPLES_PER_RULE = 10;
 
 const RULES = {
@@ -385,7 +386,7 @@ export async function openTab(port) {
 const isBlocked = (url) => BLOCKED.some((pattern) => url.includes(pattern.replaceAll("*", "")));
 
 /** Loads one page once, then resizes it through every width. */
-async function checkPage(tab, { base, page, status, shots }) {
+export async function checkPage(tab, { base, page, status, shots, loadTimeout = LOAD_TIMEOUT }) {
 	const url = base + page;
 	const origin = new URL(base).origin;
 	const errors = new Set();
@@ -419,8 +420,9 @@ async function checkPage(tab, { base, page, status, shots }) {
 	const { errorText } = await tab.send("Page.navigate", { url });
 	// A 404 with no body is reported as an error here, and is still a page to check.
 	if (errorText && errorText !== "net::ERR_HTTP_RESPONSE_CODE_FAILURE") throw new Unreachable(`Could not load ${url}: ${errorText}`);
-	await Promise.race([load, sleep(15_000, undefined, { ref: false })]);
-	await tab.send("Runtime.evaluate", { expression: "document.fonts.ready", awaitPromise: true });
+	const hasLoaded = await Promise.race([load.then(() => true), sleep(loadTimeout, false, { ref: false })]);
+	// Fonts are never "ready" on a page that hasn't loaded.
+	if (hasLoaded) await tab.send("Runtime.evaluate", { expression: "document.fonts.ready", awaitPromise: true });
 	await sleep(500); // for hydration and first effects
 
 	const views = [];
@@ -445,6 +447,7 @@ async function checkPage(tab, { base, page, status, shots }) {
 	// Errors and the status belong to the load, so they apply at every width.
 	for (const view of views) {
 		for (const error of errors) view.failures.push({ rule: "script", value: error.slice(0, 160), example: "" });
+		if (!hasLoaded) view.failures.push({ rule: "load", value: `No load event within ${loadTimeout / 1000} seconds`, example: "" });
 		if (gotStatus !== status) view.failures.push({ rule: "load", value: `HTTP ${gotStatus} instead of ${status}`, example: "" });
 	}
 	return { title, views };

@@ -9,16 +9,19 @@ import type { HiringEmployer } from "@/lib/landingPages";
 const HEADING = "text-2xl xl:text-xl font-bold tracking-tight";
 const VISIBLE_EMPLOYERS = 10;
 
-const approvals = (company: Company) => countLabel(company.h1b_approvals, "H-1B approval", "H-1B approvals");
-
 function EmployerRow({ employer, accent }: { employer: HiringEmployer; accent: string }) {
     const { name, path, count, company } = employer;
+    const approvals = company?.h1b_approvals ?? null;
     return (
         <li className="border-b">
             <Link href={`/jobs/${path}`} prefetch={false} className="group flex items-center justify-between gap-3 py-3">
                 <span className="min-w-0">
                     <span className="block text-base font-medium group-hover:underline">{name}</span>
-                    {company && <span className="mt-0.5 block text-sm text-success"><UnbrokenTerms>{approvals(company)}</UnbrokenTerms></span>}
+                    {approvals !== null && (
+                        <span className="mt-0.5 block text-sm text-success">
+                            <UnbrokenTerms>{countLabel(approvals, "H-1B approval", "H-1B approvals")}</UnbrokenTerms>
+                        </span>
+                    )}
                 </span>
                 <span className="shrink-0 text-xl font-bold tabular-nums" style={{ color: accent }}>{count}</span>
             </Link>
@@ -29,7 +32,9 @@ function EmployerRow({ employer, accent }: { employer: HiringEmployer; accent: s
 /** `jobLabel` heads the count column, e.g. "Research jobs". */
 export function WhosHiring({ employers, jobLabel, accent }: { employers: HiringEmployer[]; jobLabel: string; accent: string }) {
     const rest = employers.slice(VISIBLE_EMPLOYERS);
-    const years = [...new Set(employers.flatMap(({ company }) => (company ? [company.approvals_year] : [])))].sort();
+    const years = [...new Set(employers.flatMap(({ company }) =>
+        company?.approvals_year && company.h1b_approvals !== null ? [company.approvals_year] : []
+    ))].sort();
 
     return (
         <section>
@@ -66,14 +71,16 @@ export function SponsorshipRecord({ company }: { company: Company }) {
                     <p className="mt-1.5 text-base text-ink-muted"><UnbrokenTerms>{company.exemptiondetails}</UnbrokenTerms></p>
                 </div>
             )}
-            <div>
-                <h3 className="border-b border-ink pb-2.5 text-base font-semibold">Roles it has sponsored</h3>
-                <ul>
-                    {splitList(company.jobtitles).slice(0, 6).map((title) => (
-                        <li key={title} className="border-b py-2.5 text-base">{title}</li>
-                    ))}
-                </ul>
-            </div>
+            {company.jobtitles && (
+                <div>
+                    <h3 className="border-b border-ink pb-2.5 text-base font-semibold">Roles it has sponsored</h3>
+                    <ul>
+                        {splitList(company.jobtitles).slice(0, 6).map((title) => (
+                            <li key={title} className="border-b py-2.5 text-base">{title}</li>
+                        ))}
+                    </ul>
+                </div>
+            )}
             <p className="flex gap-5 text-sm font-semibold">
                 <ExternalLink href={company.careers_url} className="inline-flex min-h-11 items-center underline underline-offset-4">Careers site</ExternalLink>
                 <ExternalLink href={company.source} className="inline-flex min-h-11 items-center underline underline-offset-4">Approval data</ExternalLink>

@@ -37,7 +37,7 @@ type Status =
 	| "error";
 
 // Red is not a text colour here, so the box marks an error.
-const errorClass = "mt-2 rounded-control border border-red-300 bg-red-50 p-2.5 text-xs leading-5 text-ink";
+const errorClass = "mt-2 rounded-control border border-red-300 bg-red-50 p-2.5 text-sm leading-5 text-ink";
 
 export function targetHeading(target: AlertTarget): string {
 	return target.kind === "all" ? "Get all new jobs" : `Get ${target.label}`;

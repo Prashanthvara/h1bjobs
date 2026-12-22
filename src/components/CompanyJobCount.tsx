@@ -19,6 +19,7 @@ export function CompanyJobCount({ count }: CompanyJobCountProps) {
     return (
         <Link
             href={`/jobs/${count.path}`}
+            prefetch={false}
             className="group inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap text-sm"
             aria-label={`View ${openLabel} at ${count.org}`}
         >

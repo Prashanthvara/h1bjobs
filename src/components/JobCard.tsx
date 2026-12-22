@@ -31,6 +31,7 @@ interface CardLayoutProps {
 
 function CardLayout({ className, title, label, org, logoUrl, showEmployer = true, details, fields = [], skills, url, onApply }: CardLayoutProps) {
     const employer = org || "Employer not listed";
+    const applyLabel = `Apply: ${title || "job"} at ${employer}`;
 
     return (
         <li
@@ -80,9 +81,9 @@ function CardLayout({ className, title, label, org, logoUrl, showEmployer = true
                 <ExternalLink
                     href={url ?? ""}
                     onClick={onApply}
-                    aria-label={`Apply: ${title || "job"} at ${employer}`}
+                    aria-label={applyLabel}
                     className={cn(buttonVariants(), APPLY)}
-                    fallback={<Button disabled className={APPLY}>Apply</Button>}
+                    fallback={<Button disabled aria-label={applyLabel} className={APPLY}>Apply</Button>}
                 >
                     Apply
                 </ExternalLink>

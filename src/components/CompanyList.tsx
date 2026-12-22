@@ -89,10 +89,11 @@ function Tags({ company }: { company: Company }) {
 }
 
 function Approvals({ company }: { company: Company }) {
+    if (company.h1b_approvals === null) return null;
     return (
         <p className="flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full bg-green-50 px-2.5 py-1.5 text-xs font-medium text-success">
             <CheckCircle2 aria-hidden className="size-3.5" />
-            {countLabel(company.h1b_approvals, "H-1B approval", "H-1B approvals")} ({company.approvals_year})
+            {countLabel(company.h1b_approvals, "H-1B approval", "H-1B approvals")}{company.approvals_year && ` (${company.approvals_year})`}
         </p>
     );
 }
@@ -187,12 +188,14 @@ export function CompanyDetails({ company }: { company: Company }) {
                     )}
 
                     <div className="space-y-4">
-                        <div>
-                            <span className="mb-1 block font-medium text-ink">Common Job Roles Sponsored:</span>
-                            <ul className="list-disc space-y-1 pl-5">
-                                {trimmedParts(company.jobtitles, ", ").map((title) => <li key={title}>{title}</li>)}
-                            </ul>
-                        </div>
+                        {company.jobtitles && (
+                            <div>
+                                <span className="mb-1 block font-medium text-ink">Common Job Roles Sponsored:</span>
+                                <ul className="list-disc space-y-1 pl-5">
+                                    {trimmedParts(company.jobtitles, ", ").map((title) => <li key={title}>{title}</li>)}
+                                </ul>
+                            </div>
+                        )}
                         <div>
                             <span className="mb-1 block font-medium text-ink">Fields Actively Hiring:</span>
                             <div className="flex flex-wrap gap-1.5">

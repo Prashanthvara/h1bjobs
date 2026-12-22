@@ -39,4 +39,12 @@ describe("company filters", () => {
 		expect(searchCompanies(all, "clinical")).toEqual([umich]);
 		expect(searchCompanies(all, "RESEARCH")).toEqual(all);
 	});
+
+	it("still finds a company with no roles listed, by its other details", () => {
+		const duke = { ...company("Duke", "Durham, NC", "", "Research"), jobtitles: null };
+		expect(searchCompanies([duke, yale], "nurse")).toEqual([yale]);
+		expect(searchCompanies([duke, yale], "duke")).toEqual([duke]);
+		expect(filterCompanies([duke, yale], { role: "Nurse" })).toEqual([yale]);
+		expect(getCompanyOptions([duke, yale], "jobtitles").map((o) => o.value)).toEqual(["Nurse", "Postdoc"]);
+	});
 });

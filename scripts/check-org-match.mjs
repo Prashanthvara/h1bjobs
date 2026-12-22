@@ -5,6 +5,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { normalizeOrgName } from "../src/lib/orgName.ts";
+import { daysBefore, getToday } from "../src/lib/today.ts";
 import { fail, required } from "./env.mjs";
 
 const supabase = createClient(required("SUPABASE_URL"), required("SUPABASE_ANON_KEY"));
@@ -12,14 +13,22 @@ const supabase = createClient(required("SUPABASE_URL"), required("SUPABASE_ANON_
 const { data: companies, error: companyError } = await supabase.from("company").select("id, name");
 if (companyError) fail(`company query failed: ${companyError.message}`);
 
-// Same rows the site counts: see fetchJobRows in src/lib/siteData.ts.
-const { data: jobs, error: jobError } = await supabase
-    .from("job")
-    .select("org")
-    .eq("is_visa", true)
-    .order("job_posting_date", { ascending: false })
-    .order("job_id", { ascending: false });
-if (jobError) fail(`job query failed: ${jobError.message}`);
+// Same rows the site counts: see fetchRecentRows in src/lib/siteData.ts, which plain Node can't import.
+const MAX_ROWS = 1000; // the most Supabase returns per request
+const cutoff = daysBefore(getToday(), 29);
+const jobs = [];
+for (let from = 0; from === jobs.length; from += MAX_ROWS) {
+    const { data, error } = await supabase
+        .from("job")
+        .select("org")
+        .eq("is_visa", true)
+        .gte("job_posting_date", cutoff)
+        .order("job_posting_date", { ascending: false })
+        .order("job_id", { ascending: false })
+        .range(from, from + MAX_ROWS - 1);
+    if (error) fail(`job query failed: ${error.message}`);
+    jobs.push(...data);
+}
 
 const orgCounts = new Map();
 for (const { org } of jobs) {

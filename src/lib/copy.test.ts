@@ -16,11 +16,12 @@ const RULES: Array<[RegExp, string]> = [
 ];
 
 /** Right as they are: the site's own name, and an ordinary use of "company". */
-const ALLOWED_PHRASES = [SITE_NAME, "H1B Jobs", "private company"];
+const ALLOWED_PHRASES = [SITE_NAME, "private company"];
 
 /** Code that looks like text. Each is matched against the whole attribute or property. */
 const ALLOWED_CODE = new Set([
 	'active="companies"', // which ExploreTabs tab is current, never shown
+	'short_name: "H1B Jobs"', // the site's name in manifest.ts, where the full one doesn't fit
 	'department: "departments"', // filter key to the name stored in the visitor's affinity profile
 ]);
 
@@ -82,6 +83,7 @@ describe("wording on the site", () => {
 			'<FilterBar subject="companies" />',
 			"const summary = `${count} companies`;",
 			"<span>is_visa</span>",
+			"<h1>H1B Jobs</h1>",
 		];
 		for (const source of wrong) expect(findBadWords("x.tsx", source), source).toHaveLength(1);
 
@@ -93,6 +95,7 @@ describe("wording on the site", () => {
 			"console.error(`companies query failed: ${error}`);",
 			"throw new Error(`Refusing to cache the companies route: ${error}`);",
 			'const url = "https://h1bcapexemptjobs.com";',
+			'const manifest = { short_name: "H1B Jobs" };',
 			"<p>Can I move to a private company later?</p>",
 			"<p>H1B Cap Exempt Jobs lists H-1BVisaJobs.</p>",
 		];

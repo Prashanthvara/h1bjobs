@@ -13,7 +13,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { resolveHomeAlert } from "@/lib/alerts/homeTarget";
 import type { CompanySummary } from "@/lib/companyTypes";
-import { TERMS } from "@/lib/copy";
+import { countLabel, TERMS } from "@/lib/copy";
 import type { Job, JobDateRange, JobFilterState } from "@/lib/jobTypes";
 import {
 	changeHomeFilters,
@@ -165,8 +165,12 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 							</Select>
 						</>
 					}
-					summary={added > 0 && <span className="text-success">{added} added yesterday</span>}
-					detail={latest > 0 && `Updated ${formatJobDate(new Date(latest))}`}
+					summary={
+						hasFilters
+							? countLabel(rankedJobs.length, "job matches", "jobs match")
+							: added > 0 && <span className="text-success">{added} added yesterday</span>
+					}
+					detail={!hasFilters && latest > 0 && `Updated ${formatJobDate(new Date(latest))}`}
 					action={<AlertButton resolution={alertResolution} accent="#0A0A0A" onClearFilters={clearFilters} />}
 					onClear={clearFilters}
 				/>
@@ -174,7 +178,8 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 
 			<section id="jobs" aria-labelledby="jobs-heading" className="scroll-mt-20">
 				<Container className="pb-20">
-					<h2 id="jobs-heading" className="sr-only">Jobs</h2>
+					{/* Focused by usePagedList after a page change. */}
+					<h2 id="jobs-heading" tabIndex={-1} className="sr-only outline-none">Jobs</h2>
 					<JobsList jobs={rankedJobs} companies={companies} today={today} />
 				</Container>
 			</section>

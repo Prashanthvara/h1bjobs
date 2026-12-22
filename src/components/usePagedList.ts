@@ -23,6 +23,8 @@ export function usePagedList<T>(list: T[]) {
 		items,
 		goToPage: (next: number) => {
 			setPage(next);
+			// Off the pressed button, which may be about to be disabled, and up to where the view is going.
+			document.getElementById("jobs-heading")?.focus({ preventScroll: true });
 			document.getElementById("jobs")?.scrollIntoView({ behavior: "smooth" });
 		},
 	};

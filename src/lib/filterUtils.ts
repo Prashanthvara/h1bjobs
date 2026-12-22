@@ -39,6 +39,6 @@ export function filterCompanies(
 export function searchCompanies(companies: Company[], search: string): Company[] {
 	const query = search.toLowerCase();
 	return companies.filter(({ name, jobtitles, department, tags }) =>
-		[name, jobtitles, department, tags].some((text) => text.toLowerCase().includes(query))
+		[name, jobtitles, department, tags].some((text) => text?.toLowerCase().includes(query))
 	);
 }

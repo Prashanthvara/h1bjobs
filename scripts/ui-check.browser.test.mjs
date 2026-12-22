@@ -1,7 +1,8 @@
 // Runs the in-page checks against a small fixture in real Chrome. Skipped where there is no Chrome.
 import { existsSync } from "node:fs";
+import { createServer } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CHROME, collectFacts, openTab, startChrome } from "./ui-check.mjs";
+import { checkPage, CHROME, collectFacts, openTab, startChrome } from "./ui-check.mjs";
 
 const FIXTURE = `<!doctype html>
 <style>
@@ -60,4 +61,29 @@ describe.skipIf(!existsSync(CHROME))("ui:check in the browser", () => {
 	it.each(["privacy notes", "our inbox", "Wrapped in emphasis"])("exempts the link in a sentence: %s", (text) =>
 		expect(heightOf(text)).toBeUndefined(),
 	);
+
+	it("reports a page that never finishes loading, and only that page", async () => {
+		// The image on /slow is never answered, so the load event never comes.
+		const server = createServer(({ url }, response) => {
+			if (url === "/image.png") return;
+			const image = url === "/slow" ? '<img src="/image.png" alt="">' : "";
+			response.setHeader("content-type", "text/html");
+			response.end(`<!doctype html><title>Page</title><link rel="icon" href="data:,"><h1>Page</h1>${image}`);
+		});
+		await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+		try {
+			const base = `http://127.0.0.1:${server.address().port}`;
+			const loadFailures = async (page) => {
+				const tab = await openTab(chrome.port);
+				for (const domain of ["Page", "Runtime", "Network", "Log"]) await tab.send(`${domain}.enable`);
+				const { views } = await checkPage(tab, { base, page, status: 200, loadTimeout: 1000 });
+				return views.map(({ failures }) => failures.filter(({ rule }) => rule === "load").map(({ value }) => value));
+			};
+			expect(await loadFailures("/slow")).toEqual(Array(6).fill(["No load event within 1 seconds"]));
+			expect(await loadFailures("/")).toEqual(Array(6).fill([]));
+		} finally {
+			server.closeAllConnections();
+			server.close();
+		}
+	}, 60_000);
 });
