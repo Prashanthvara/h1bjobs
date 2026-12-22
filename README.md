@@ -75,7 +75,6 @@ See the [owner runbook](docs/email-alerts-runbook.md) for setup, monitoring and 
 | `npm run dev` | Starts the development server |
 | `npm test` | Runs the unit tests |
 | `npm run lint` | Runs ESLint |
-| `npm run ui:check -- <url>` | Checks every page's layout and accessibility at six widths, in Chrome |
 | `npm run preview` | Builds and runs the Cloudflare version locally |
 | `npm run deploy` | Builds, deploys to Cloudflare, then runs `revalidate` |
 | `npm run revalidate` | Refreshes the live pages and checks them against Supabase |

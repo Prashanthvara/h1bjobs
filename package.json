@@ -11,7 +11,6 @@
 		"check:orgs": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-org-match.mjs",
 		"revalidate": "node scripts/revalidate.mjs",
 		"test": "vitest run",
-		"ui:check": "node scripts/ui-check.mjs",
 		"test:watch": "vitest",
 		"deploy": "npm run build:cf && opennextjs-cloudflare deploy && npm run revalidate",
 		"upload": "npm run build:cf && opennextjs-cloudflare upload",
