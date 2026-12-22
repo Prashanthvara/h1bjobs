@@ -59,11 +59,15 @@ Visitors can sign up on any job page for a Monday and Thursday email of new matc
 | `TURNSTILE_SECRET_KEY` | Worker secret | Verifies the sign-up widget |
 | `ALERTS_FOUNDER_EMAIL` | Worker secret | Receives the watchdog and busy-signup alerts |
 | `ALERTS_REPLY_TO` | Worker secret, optional | Reply-To on emails |
+| `ALERTS_SIGNUP_MODE` | Worker secret | `closed`, `pilot` or `public`. Missing or invalid settings block signup and mail. |
+| `ALERTS_PILOT_EMAILS` | Worker secret | Comma-separated controlled inboxes required for pilot mode |
+| `ALERTS_HEARTBEAT_URL` | Worker secret | Independent monitor for hourly health pings |
+| `NEXT_PUBLIC_ALERTS_PATHS` | Build time, optional | Comma-separated exact paths for limited button placement |
 | `ALERTS_SENDING_ENABLED` | Worker secret | Kill switch. Nothing is emailed unless it is `true` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Build time | Turnstile site key |
 | `NEXT_PUBLIC_ALERTS_ENABLED` | Build time | Launch flag. The sign-up button shows only when it is `true` |
 
-Launch steps, DNS, rollback and operations are in `docs/email-alerts-runbook.md`.
+Use `npm run alerts:preview`, `npm run alerts:test` and `npm run alerts:check` for [offline validation](docs/email-alerts-checks.md). Follow the [owner runbook](docs/email-alerts-runbook.md) for migration, private pilot, rollout and rollback.
 
 ## Commands
 

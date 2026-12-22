@@ -14,7 +14,10 @@
 		"test:watch": "vitest",
 		"deploy": "npm run build:cf && opennextjs-cloudflare deploy && npm run revalidate",
 		"upload": "npm run build:cf && opennextjs-cloudflare upload",
-		"preview": "npm run build:cf && opennextjs-cloudflare preview"
+		"preview": "npm run build:cf && opennextjs-cloudflare preview",
+		"alerts:preview": "node scripts/alerts-preview.mjs",
+		"alerts:check": "node scripts/alerts-readiness.mjs",
+		"alerts:test": "node --test scripts/alerts-selftest.mjs"
 	},
 	"dependencies": {
 		"@opennextjs/cloudflare": "^1.21.0",

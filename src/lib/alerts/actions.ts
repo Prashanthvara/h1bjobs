@@ -11,20 +11,22 @@ import type { LandingPage } from "@/lib/landingPages";
 export interface ConfirmationDeps {
 	db: AlertsDb;
 	send: (message: EmailMessage) => Promise<SendResult>;
-	cfg: AlertsConfig;
+	cfg: Omit<AlertsConfig, "turnstileSecret"> & { turnstileSecret?: string };
 	now: () => Date;
 }
 
 export interface ActionDeps extends ConfirmationDeps {
 	waitUntil: (promise: Promise<unknown>) => void;
-	verifyTurnstile: (token: string, ip: string) => Promise<boolean>;
+	verifyTurnstile: (token: string, ip: string) => Promise<boolean | null>;
+	recipients?: string[] | null;
 	loadPages: () => Promise<LandingPage[]>;
 }
 
-type TokenDeps = Pick<ActionDeps, "db" | "cfg" | "now">;
-export type ActionResult = { status: number; json?: unknown; redirect?: string; text?: string };
+type TokenDeps = Pick<ActionDeps, "db" | "now"> & { cfg: Pick<AlertsConfig, "tokenSecret"> };
+export type ActionResult = { status: number; json?: unknown; redirect?: string; text?: string; reviewToken?: string };
 
 const accepted = { status: 200, json: { ok: true } };
+export const unavailable = { status: 503, json: { ok: false } };
 const invalid = { status: 400, json: { ok: false } };
 let lastFounderAlertAt = -Infinity;
 
@@ -34,33 +36,53 @@ export async function sendConfirmation(
 	if (!deps.cfg.sendingEnabled) return;
 	const { token, hash } = await newConfirmToken();
 	const confirmUrl = `${deps.cfg.siteUrl}/alerts/confirm?t=${token}`;
-	const result = await deps.send(confirmationEmail({ to: email, label, confirmUrl }));
-	// Keep an earlier link usable if sending its replacement failed.
-	if (result.ok) await deps.db.markConfirmSent({ alertId, tokenHash: hash, now: deps.now() });
+	const attempt = { alertId, tokenHash: hash };
+	if (!await deps.db.prepareConfirmation({ ...attempt, now: deps.now() })) return;
+	let outcome: "sent" | "retry" | "failed" | "unknown" = "unknown";
+	try {
+		const result = await deps.send(confirmationEmail({ to: email, label, confirmUrl }));
+		if (result.ok) outcome = "sent";
+		else if (result.retryable) outcome = "retry";
+		else if (result.suppressed) {
+			outcome = "failed";
+			await deps.db.recordEvent({ email, type: "bounce", now: deps.now() });
+		} else if (result.error.startsWith("E_VALIDATION_ERROR")) outcome = "failed";
+	} finally {
+		await deps.db.finishConfirmation({ ...attempt, outcome, now: deps.now() });
+		console.info("alerts.confirmation", outcome);
+	}
 }
 
 export async function handleSubscribe(body: unknown, ip: string, deps: ActionDeps): Promise<ActionResult> {
 	if (!body || typeof body !== "object" || Array.isArray(body)) return invalid;
-	const { email, kind, value = kind === "all" ? "" : undefined, website, turnstileToken } = body as Record<string, unknown>;
+	const { email, kind, value = kind === "all" ? "" : undefined, website, turnstileToken, version, resend } = body as Record<string, unknown>;
 	if (typeof email !== "string" || typeof value !== "string") return invalid;
-	if (kind !== "all" && kind !== "field" && kind !== "state" && kind !== "employer") return invalid;
+	if (version !== undefined && version !== 2) return { status: 409, json: { ok: false } };
+	if (kind !== "field_state" && kind !== "all" && kind !== "field" && kind !== "state" && kind !== "employer") return invalid;
 
-	if (website || typeof turnstileToken !== "string" || !turnstileToken) return accepted;
+	if (website) return accepted;
+	if (typeof turnstileToken !== "string" || !turnstileToken) return { status: 422, json: { ok: false } };
 	const address = normalizeEmail(email);
 	if (!address || isDisposable(address)) return accepted;
+	if (deps.recipients && !deps.recipients.includes(address)) return accepted;
 
 	try {
-		if (!await deps.verifyTurnstile(turnstileToken, ip)) return accepted;
-		const target = resolveTarget(kind, value, await deps.loadPages());
-		if (!target) return accepted;
+		const verified = await deps.verifyTurnstile(turnstileToken, ip);
+		if (verified === null) return unavailable;
+		if (!verified) return { status: 422, json: { ok: false } };
+		const target = resolveTarget(kind, value, kind === "all" ? [] : await deps.loadPages());
+		if (!target) return { status: 409, json: { ok: false } };
 
 		const now = deps.now();
 		const { action, alertId, pendingLastHour } = await deps.db.subscribe({
-			...target, email: address, ip, ipRange: ipRange(ip), now,
+			...target, resend: resend === true, email: address, ip, ipRange: ipRange(ip), now,
 		});
+		console.info("alerts.request", kind, action);
 		if (!deps.cfg.sendingEnabled) return accepted;
 		if (action === "send" && alertId) {
-			deps.waitUntil(sendConfirmation(alertId, address, target.label, deps));
+			deps.waitUntil(sendConfirmation(alertId, address, target.label, deps).catch(() => {
+				console.error("Alert confirmation processing failed");
+			}));
 		}
 
 		// The RPC reports site-wide volume even for a queued or refused request.
@@ -73,29 +95,32 @@ export async function handleSubscribe(body: unknown, ip: string, deps: ActionDep
 			})));
 		}
 	} catch {
-		// Keep the response uniform and never log the submitted email or challenge token.
+		// Infrastructure failures are retryable without revealing address-specific decisions.
 		console.error("Could not process an alert signup");
+		return unavailable;
 	}
 	return accepted;
 }
 
-// Setup failures (such as missing config) must look the same to the visitor as an accepted signup.
+// Never include provider errors or addresses in the public response.
 export async function guardSubscribe(run: () => Promise<ActionResult>): Promise<ActionResult> {
 	try {
 		return await run();
 	} catch {
 		console.error("Alert signup could not be processed");
-		return accepted;
+		return unavailable;
 	}
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function handleConfirm(token: string, deps: TokenDeps): Promise<ActionResult> {
+export async function handleConfirm(token: string, deps: Pick<TokenDeps, "db" | "now">): Promise<ActionResult> {
 	try {
-		const result = await deps.db.confirm({ tokenHash: await hashToken(token), now: deps.now() });
-		const query = result.ok ? `done=${encodeURIComponent(result.label)}` : "expired=1";
-		return { status: 303, redirect: `/alerts/confirm?${query}` };
+		const review = await newConfirmToken();
+		const result = await deps.db.confirm({ tokenHash: await hashToken(token), reviewHash: review.hash, now: deps.now() });
+		const query = result.ok ? "done=1" : "expired=1";
+		if (result.ok) console.info("alerts.confirmed", result.kind);
+		return { status: 303, redirect: `/alerts/confirm?${query}`, reviewToken: result.ok ? review.token : undefined };
 	} catch {
 		console.error("Could not confirm an alert");
 		return { status: 303, redirect: "/alerts/confirm?error=1" };
@@ -155,7 +180,12 @@ export async function readAlertForm(request: Request): Promise<URLSearchParams> 
 
 export function actionResponse(result: ActionResult, siteUrl: string): Response {
 	const { status, redirect, text, json } = result;
-	if (redirect) return Response.redirect(new URL(redirect, siteUrl), status);
+	if (redirect) {
+		const headers = new Headers({ Location: new URL(redirect, siteUrl).href, "Cache-Control": "no-store" });
+		if (result.reviewToken) headers.set("Set-Cookie",
+			`__Host-alert-review=${result.reviewToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
+		return new Response(null, { status, headers });
+	}
 	if (text !== undefined) return new Response(text, { status });
 	return Response.json(json, { status });
 }

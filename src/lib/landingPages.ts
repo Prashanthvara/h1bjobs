@@ -1,5 +1,5 @@
 import type { Company } from "./companyTypes";
-import { countValues, splitList, STATE_NAMES } from "./facets";
+import { countValues, parseStateCode, splitList, stateNameForCode, STATE_NAMES } from "./facets";
 import { normalizeJobLocations } from "./jobFilterUtils";
 import type { Job } from "./jobTypes";
 import { normalizeOrgName, pickOrgRepresentatives } from "./orgName";
@@ -26,10 +26,31 @@ export const PREFIXES: Record<LandingKind, string> = { field: "", state: "in/", 
 /** Facilities jobs rarely meet the H-1B degree requirement, and "Other" means nothing to a visitor. */
 const EXCLUDED_FIELDS = new Set(["facilities", "other"]);
 
+/** normalizeOrgName gives spellings that should share a page the same address. */
+export const slugForName = (name: string) => normalizeOrgName(name).replaceAll(" ", "-");
+
+const STATE_SLUG_TO_CODE = new Map(
+	Object.entries(STATE_NAMES).map(([code, name]) => [slugForName(name), code])
+);
+
+export function stateCodeForSlug(slug: string): string | null {
+	return STATE_SLUG_TO_CODE.get(slug) ?? null;
+}
+
+export function stateNameForSlug(slug: string): string | null {
+	const code = stateCodeForSlug(slug);
+	return code ? STATE_NAMES[code] : null;
+}
+
+export function stateSlug(code: string): string | null {
+	const name = stateNameForCode(code);
+	return name ? slugForName(name) : null;
+}
+
 function stateNames(job: LandingJob): string[] {
 	return normalizeJobLocations(job.location).flatMap((location) => {
-		const code = location.match(/(?:,| -) ([A-Z]{2})$/)?.[1];
-		return code && STATE_NAMES[code] ? [STATE_NAMES[code]] : [];
+		const code = parseStateCode(location);
+		return code ? [STATE_NAMES[code]] : [];
 	});
 }
 
@@ -39,8 +60,7 @@ function namesFor(kind: LandingKind, job: LandingJob): string[] {
 	return splitList(job.department).filter((field) => !EXCLUDED_FIELDS.has(field.toLowerCase()));
 }
 
-/** normalizeOrgName gives spellings that should share a page the same address. */
-const pathFor = (kind: LandingKind, name: string) => PREFIXES[kind] + normalizeOrgName(name).replaceAll(" ", "-");
+const pathFor = (kind: LandingKind, name: string) => PREFIXES[kind] + slugForName(name);
 
 const pathsFor = (kind: LandingKind, job: LandingJob) => [...new Set(namesFor(kind, job).map((name) => pathFor(kind, name)))];
 

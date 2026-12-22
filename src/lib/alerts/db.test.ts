@@ -20,9 +20,9 @@ test("subscribe sends the exact signup arguments without a token and maps the re
 	expect(await db.subscribe(signup)).toEqual({
 		action: "send", alertId: "a", subscriberId: "s", pendingLastHour: 21,
 	});
-	expect(rpc).toHaveBeenCalledWith("alerts_subscribe", {
+	expect(rpc).toHaveBeenCalledWith("alerts_request", {
 		p_email: email, p_kind: "state", p_value: "in/ohio", p_label: "Ohio jobs",
-		p_ip: signup.ip, p_ip_range: signup.ipRange, p_now: iso,
+		p_resend: false, p_ip: signup.ip, p_ip_range: signup.ipRange, p_now: iso,
 	});
 });
 
@@ -33,21 +33,21 @@ test("a refused signup retains null IDs and the pending count", async () => {
 	});
 });
 
-test("maps queued confirmations and records the token hash after sending", async () => {
+test("maps queued confirmations and records the token hash before sending", async () => {
 	const { db, rpc } = fakeDb([{ alert_id: "a", email, label: target.label }]);
 	expect(await db.dueConfirmations({ limit: 5, now })).toEqual([{ alertId: "a", email, label: target.label }]);
 	expect(rpc).toHaveBeenCalledWith("alerts_due_confirmations", { p_limit: 5, p_now: iso });
 	rpc.mockResolvedValueOnce({ data: { ok: false }, error: null });
-	expect(await db.markConfirmSent({ alertId: "a", tokenHash: "hash", now })).toBe(false);
-	expect(rpc).toHaveBeenCalledWith("alerts_mark_confirm_sent", {
+	expect(await db.prepareConfirmation({ alertId: "a", tokenHash: "hash", now })).toBe(false);
+	expect(rpc).toHaveBeenCalledWith("alerts_prepare_confirmation", {
 		p_alert_id: "a", p_token_hash: "hash", p_now: iso,
 	});
 });
 
 test.each([{ ok: false }, { ok: true, ...target }])("returns confirmation result %o", async (data) => {
 	const { db, rpc } = fakeDb(data);
-	expect(await db.confirm({ tokenHash: "hash", now })).toEqual(data);
-	expect(rpc).toHaveBeenCalledWith("alerts_confirm", { p_token_hash: "hash", p_now: iso });
+	expect(await db.confirm({ tokenHash: "hash", reviewHash: "review", now })).toEqual(data);
+	expect(rpc).toHaveBeenCalledWith("alerts_activate", { p_token_hash: "hash", p_review_hash: "review", p_now: iso });
 });
 
 test("lists and removes subscriber alerts and unsubscribes", async () => {
@@ -122,5 +122,22 @@ test("records suppression events and maps purge counts", async () => {
 test("includes the RPC name in database errors", async () => {
 	const rpc = vi.fn().mockResolvedValue({ data: null, error: { message: "permission denied" } });
 	await expect(createAlertsDbWithClient({ rpc }).subscribe(signup))
-		.rejects.toThrow("alerts_subscribe: permission denied");
+		.rejects.toThrow("alerts_request: permission denied");
+});
+
+test("pilot RPCs never fall back to production, including cleanup and suppression", async () => {
+	const rpc = vi.fn().mockResolvedValue({ data: { ok: true }, error: null });
+	const db = createAlertsDbWithClient({ rpc }, true);
+	await db.subscribe(signup);
+	await db.confirm({ tokenHash: "token", reviewHash: "review", now });
+	await db.unsubscribe({ subscriberId: "sub", now });
+	await db.startRun({ runDate, now });
+	await db.recordEvent({ email, type: "bounce", now });
+	await db.purge({ now });
+	rpc.mockResolvedValueOnce({ data: null, error: { message: "missing" } });
+	await expect(db.readiness()).rejects.toThrow("missing");
+	expect(rpc.mock.calls.map(([name]) => name)).toEqual([
+		"pilot_alerts_request", "pilot_alerts_activate", "pilot_alerts_unsubscribe",
+		"pilot_alerts_start_run", "pilot_alerts_record_event", "pilot_alerts_purge", "pilot_alerts_readiness",
+	]);
 });

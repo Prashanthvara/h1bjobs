@@ -2,3 +2,9 @@
 # deletes the old ones, which would leave returning visitors with an unstyled page. File names change with content.
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Alert emails load this font from inside mail apps, which counts as another site. The name is stable
+# because emails already sent keep pointing at it: do not rename or remove the file.
+/fonts/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=2592000

@@ -20,6 +20,7 @@ import {
 	MIN_INDEXED_JOBS,
 	type LandingPage,
 } from "@/lib/landingPages";
+import { normalizeOrgName } from "@/lib/orgName";
 import { routeMetadata } from "@/lib/sharedMetadata";
 import { fetchCompanies, fetchRecentLandingJobs, fetchRecentVisaJobs } from "@/lib/siteData";
 
@@ -107,6 +108,14 @@ export default async function LandingRoute({ params }: Props) {
 		...(approvals > 0 ? [{ value: approvals, label: "H-1B approvals", detail: company ? `in ${company.approvals_year}` : "between them" }] : []),
 	];
 
+	const jobOrgs = new Set(jobs.map((job) => normalizeOrgName(job.org)).filter(Boolean));
+	const alertPages = pages.filter((candidate) =>
+		candidate.kind === "field" ||
+		candidate.kind === "state" ||
+		candidate.path === path ||
+		(candidate.kind === "employer" && jobOrgs.has(normalizeOrgName(candidate.name)))
+	);
+
 	const logos: Record<string, string> = {};
 	for (const org of new Set(jobs.map((job) => job.org))) {
 		const logo = findLogo(companies, org);
@@ -152,6 +161,7 @@ export default async function LandingRoute({ params }: Props) {
 				<div className="mx-auto grid max-w-7xl gap-12 px-7 pb-12 pt-4 md:px-[150px] xl:grid-cols-[minmax(0,1fr)_292px] xl:pb-[88px] xl:pt-8">
 					<LandingJobs
 						page={page}
+						alertPages={alertPages}
 						jobs={rankJobs(jobs, resolveRankingOptions({
 							locations: [],
 							search: "",

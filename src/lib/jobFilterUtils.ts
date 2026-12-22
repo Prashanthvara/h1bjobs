@@ -1,5 +1,13 @@
 import type { Job, JobDateRange, JobFilterState } from "./jobTypes";
-import { countedOptions, countValues, locationGroups, splitList, type FacetOption } from "./facets";
+import {
+	countedOptions,
+	countValues,
+	locationGroups,
+	parseStateCode,
+	splitList,
+	stateNameForCode,
+	type FacetOption,
+} from "./facets";
 import { normalizeOrgName, pickOrgRepresentatives } from "./orgName";
 import { daysBefore, getToday } from "./today";
 
@@ -85,9 +93,44 @@ export function filterJobsByOrg(org: string | undefined, jobs: Job[]): Job[] {
 	return key ? jobs.filter((job) => normalizeOrgName(job.org) === key) : jobs;
 }
 
+export type ParsedStateParam =
+	| { status: "none" }
+	| { status: "valid"; code: string; name: string }
+	| { status: "invalid"; raw: string };
+
+/** Reads `?state=` for landing pages. Invalid or repeated parameters are preserved as errors rather than dropped. */
+export function parseLandingStateParam(params: URLSearchParams): ParsedStateParam {
+	const rawValues = params.getAll("state");
+	if (rawValues.length === 0) return { status: "none" };
+	if (rawValues.length > 1) return { status: "invalid", raw: rawValues.join(", ") };
+
+	const raw = rawValues[0].trim();
+	if (!raw) return { status: "invalid", raw: "" };
+
+	const code = raw.toUpperCase();
+	const name = stateNameForCode(code);
+	return name ? { status: "valid", code, name } : { status: "invalid", raw };
+}
+
+export function jobMatchesField(department: Job["department"], field: string): boolean {
+	const target = normalizeOrgName(field);
+	if (!target) return false;
+	return splitList(department).some((item) => normalizeOrgName(item) === target);
+}
+
+export function jobMatchesState(location: Job["location"], stateCode: string): boolean {
+	const target = stateNameForCode(stateCode) ? stateCode.trim().toUpperCase() : null;
+	if (!target) return false;
+	return normalizeJobLocations(location).some((item) => parseStateCode(item) === target);
+}
+
 function matchesLocation(location: string, selected: string): boolean {
 	const value = selected.slice(selected.indexOf(":") + 1);
-	return selected.startsWith("state:") ? location.endsWith(`, ${value}`) : location === value;
+	if (selected.startsWith("state:")) {
+		const target = stateNameForCode(value) ? value.trim().toUpperCase() : null;
+		return target !== null && parseStateCode(location) === target;
+	}
+	return location === value;
 }
 
 /**
@@ -102,7 +145,7 @@ export function filterJobs(jobs: Job[], filters: JobFilterState, skip?: keyof Jo
 
 	let result = filterJobsByDateRange(dateRange, filterJobsByOrg(org, jobs), today);
 	if (keyword) result = result.filter((job) => splitList(job.keywords).includes(keyword));
-	if (department) result = result.filter((job) => splitList(job.department).includes(department));
+	if (department) result = result.filter((job) => jobMatchesField(job.department, department));
 	if (locations?.length) {
 		result = result.filter((job) =>
 			normalizeJobLocations(job.location).some((location) =>

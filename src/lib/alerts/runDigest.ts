@@ -1,6 +1,6 @@
 import { sendConfirmation } from "@/lib/alerts/actions";
 import type { CronDeps } from "@/lib/alerts/cron";
-import { buildDigest } from "@/lib/alerts/digest";
+import { createDigestBuilder } from "@/lib/alerts/digest";
 import { digestEmail, founderEmail } from "@/lib/alerts/templates";
 import { signManageToken, signUnsubscribeToken } from "@/lib/alerts/tokens";
 import type { DigestJob, EmailMessage, SendResult } from "@/lib/alerts/types";
@@ -36,7 +36,8 @@ async function sendDigest(deps: CronDeps, deliveryId: string, message: EmailMess
 async function processDeliveries(deps: CronDeps, runId: string, start: Date, jobs: DigestJob[]) {
 	const { cfg, db } = deps;
 	const deadline = start.getTime() + RUN_BUDGET_MS;
-	const since = start.getUTCDay() === 1 ? "Thursday" : "Monday";
+	const builder = createDigestBuilder(jobs, cfg.siteUrl);
+	if (Object.values(builder.excluded).some(Boolean)) console.info("alerts.excluded", builder.excluded);
 	const counts = { sent: 0, skipped: 0, failed: 0, unknown: 0 };
 	let attempted = false;
 	let pending: Awaited<ReturnType<typeof db.claimDeliveries>> = [];
@@ -52,7 +53,7 @@ async function processDeliveries(deps: CronDeps, runId: string, start: Date, job
 			let digestTotal = 0;
 			let message: EmailMessage;
 			try {
-				const digest = buildDigest(alerts, jobs, cfg.siteUrl);
+				const digest = builder.build(alerts);
 				digestTotal = digest.total;
 				if (!digest.total) {
 					await db.finishDelivery({
@@ -68,7 +69,7 @@ async function processDeliveries(deps: CronDeps, runId: string, start: Date, job
 				const manage = await signManageToken(subscriberId, cfg.tokenSecret, nowSec);
 				const unsubscribe = await signUnsubscribeToken(subscriberId, cfg.tokenSecret);
 				message = digestEmail({
-					to: email, digest, since, labels: alerts.map(alert => alert.label),
+					to: email, digest, date: start, labels: alerts.map(alert => alert.label),
 					manageUrl: `${cfg.siteUrl}/alerts/manage?t=${manage}`,
 					unsubscribePageUrl: `${cfg.siteUrl}/alerts/unsubscribe?t=${unsubscribe}`,
 					oneClickUrl: `${cfg.siteUrl}/api/alerts/unsubscribe?t=${unsubscribe}`,
@@ -86,6 +87,15 @@ async function processDeliveries(deps: CronDeps, runId: string, start: Date, job
 			}
 			if (deps.now().getTime() >= deadline) break;
 
+			if (!await db.canSend(deliveryId)) {
+				await db.finishDelivery({
+					deliveryId, status: "failed", jobCount: 0, messageId: null, error: "E_CONSENT_CHANGED", now: deps.now(),
+				});
+				pending.shift();
+				counts.failed++;
+				continue;
+			}
+			if (deps.now().getTime() >= deadline) break;
 			// Once attempted, this row must never be requeued by batch cleanup.
 			pending.shift();
 			attempted = true;
@@ -121,7 +131,7 @@ export async function runDigest(deps: CronDeps) {
 		const jobs = cutoff ? await deps.fetchJobs(cutoff, cutoffAt) : [];
 		return await processDeliveries(deps, runId, start, jobs);
 	} finally {
-		await db.finishRun({ runId, now: deps.now() });
+		console.info("alerts.digest", await db.finishRun({ runId, now: deps.now() }));
 	}
 }
 

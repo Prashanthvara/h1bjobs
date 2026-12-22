@@ -15,15 +15,24 @@ export const DEFAULT_RANKING_WEIGHTS: RankingWeights = {
 	affinityBoost: 3,
 };
 
-export interface RankJobsOptions {
+export interface RankableJob {
+	job_id: string;
+	org: string | null;
+	department: string[] | string | null;
+	job_posting_date?: string | null;
+}
+
+export interface RankJobsOptions<T extends RankableJob = Job> {
 	orgPenalty?: number;
 	deptPenalty?: number;
 	affinityBoost?: number;
 	/** 0..1: how well a job matches the visitor's stored profile. */
-	affinity?: ((job: Job) => number) | null;
+	affinity?: ((job: T) => number) | null;
+	/** Stop after placing this many top jobs; matches the prefix of the full ranking. */
+	limit?: number;
 }
 
-export function departmentRankKey(job: Job): string {
+export function departmentRankKey(job: Pick<RankableJob, "department">): string {
 	return splitList(job.department)[0] ?? "";
 }
 
@@ -38,18 +47,18 @@ interface PlacementCounter {
 	placed: number;
 }
 
-interface RankItem {
-	job: Job;
+interface RankItem<T extends RankableJob> {
+	job: T;
 	/** Age in days, minus any affinity boost. */
 	base: number;
 	/** Lower wins. */
 	tie: number;
 }
 
-interface RankGroup {
+interface RankGroup<T extends RankableJob> {
 	org: PlacementCounter;
 	dept: PlacementCounter;
-	items: RankItem[];
+	items: RankItem<T>[];
 	head: number;
 }
 
@@ -57,14 +66,14 @@ interface RankGroup {
  * Not parseJobDate, which uses local midnight: the server (UTC) and the browser must compute the
  * same ages, or the list would reshuffle when the page loads.
  */
-function postingTimestamp(value: Job["job_posting_date"]): number | null {
+function postingTimestamp(value: RankableJob["job_posting_date"]): number | null {
 	if (!value) return null;
 	const parsed = Date.parse(value);
 	return Number.isNaN(parsed) ? null : parsed;
 }
 
 /** Breaks ties by job_id, so the result doesn't depend on input order. */
-function buildTiebreakRanks(jobs: Job[]): number[] {
+function buildTiebreakRanks(jobs: RankableJob[]): number[] {
 	const order = jobs.map((_, index) => index);
 	order.sort((a, b) => {
 		const idA = jobs[a].job_id ?? "";
@@ -96,16 +105,23 @@ function counterFor(counters: Map<string, PlacementCounter>, key: string): Place
  * Within one (employer, department) group the penalties are equal, so only each group's first remaining
  * job needs checking. That keeps 1000 jobs around 2ms, fast enough to rerun on every filter change.
  */
-export function rankJobs(jobs: Job[], options: RankJobsOptions = {}): Job[] {
+export function rankJobs<T extends RankableJob>(jobs: T[], options: RankJobsOptions<T> = {}): T[] {
 	const count = jobs.length;
-	if (count < 2) return jobs.slice();
-
 	const {
 		orgPenalty = DEFAULT_RANKING_WEIGHTS.orgPenalty,
 		deptPenalty = DEFAULT_RANKING_WEIGHTS.deptPenalty,
 		affinityBoost = DEFAULT_RANKING_WEIGHTS.affinityBoost,
 		affinity = null,
+		limit,
 	} = options;
+	const target =
+		limit === undefined
+			? count
+			: Number.isNaN(limit)
+				? 0
+				: Math.max(0, Math.min(count, Math.floor(limit)));
+	if (count === 0 || target === 0) return [];
+	if (count === 1) return [jobs[0]];
 
 	const tiebreak = buildTiebreakRanks(jobs);
 
@@ -118,7 +134,7 @@ export function rankJobs(jobs: Job[], options: RankJobsOptions = {}): Job[] {
 
 	const orgCounters = new Map<string, PlacementCounter>();
 	const deptCounters = new Map<string, PlacementCounter>();
-	const groups = new Map<string, RankGroup>();
+	const groups = new Map<string, RankGroup<T>>();
 
 	for (let index = 0; index < count; index += 1) {
 		const job = jobs[index];
@@ -149,10 +165,10 @@ export function rankJobs(jobs: Job[], options: RankJobsOptions = {}): Job[] {
 	}
 
 	const groupList = [...groups.values()];
-	const ranked = new Array<Job>(count);
+	const ranked = new Array<T>(target);
 
-	for (let placed = 0; placed < count; placed += 1) {
-		let best: RankGroup | null = null;
+	for (let placed = 0; placed < target; placed += 1) {
+		let best: RankGroup<T> | null = null;
 		let bestScore = Infinity;
 		let bestTie = Infinity;
 

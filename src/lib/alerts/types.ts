@@ -1,4 +1,4 @@
-export type AlertKind = "all" | "field" | "state" | "employer";
+export type AlertKind = "all" | "field" | "state" | "employer" | "field_state";
 
 export interface AlertTarget {
 	kind: AlertKind;
@@ -14,8 +14,10 @@ export interface DigestJob {
 	job_id: string;
 	org: string | null;
 	job_title: string | null;
-	location: string[] | null;
-	department: string | null;
+	location: string[] | string | null;
+	department: string[] | string | null;
+	job_posting_date?: string | null;
+	h1b_approvals?: number | null; // For the whole employer, not this job
 	url: string | null;
 	first_seen_at: string;
 }

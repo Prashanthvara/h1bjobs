@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { alertsConfig } from "@/lib/alerts/config";
+import { linkConfig } from "@/lib/alerts/config";
 import { createAlertsDb } from "@/lib/alerts/db";
 import { verifyManageToken } from "@/lib/alerts/tokens";
 
@@ -9,10 +9,10 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 async function loadSubscriber(token: string) {
 	const { env } = await getCloudflareContext({ async: true });
-	const cfg = alertsConfig(env as Record<string, unknown>);
+	const cfg = linkConfig(env as Record<string, unknown>);
 	const subscriberId = await verifyManageToken(token, cfg.tokenSecret, Math.floor(Date.now() / 1000));
 	if (!subscriberId) return null;
-	return createAlertsDb(cfg.supabaseUrl, cfg.serviceKey).manageList({ subscriberId });
+	return createAlertsDb(cfg).manageList({ subscriberId });
 }
 
 export default async function ManagePage({ searchParams }: { searchParams: SearchParams }) {

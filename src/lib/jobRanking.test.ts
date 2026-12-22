@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RANKING_WEIGHTS, hasActiveJobFilters, rankJobs, resolveRankingOptions } from "./jobRanking";
+import { DEFAULT_RANKING_WEIGHTS, hasActiveJobFilters, rankJobs, resolveRankingOptions, type RankableJob } from "./jobRanking";
 import type { Job, JobFilterState } from "./jobTypes";
 
 const job = (job_id: string, org: string, department: string, job_posting_date: string | null) =>
@@ -73,6 +73,30 @@ describe("rankJobs", () => {
 		const started = performance.now();
 		rankJobs(jobs);
 		expect(performance.now() - started).toBeLessThan(50);
+	});
+
+	it("returns the exact prefix of the full ranking when limit is set", () => {
+		const full = ids(rankJobs(clustered));
+		for (const k of [0, 1, 3, 8, clustered.length, clustered.length + 5]) {
+			expect(ids(rankJobs(clustered, { limit: k }))).toEqual(full.slice(0, k));
+		}
+		expect(rankJobs(clustered, { limit: -2 })).toEqual([]);
+		expect(rankJobs(clustered, { limit: Number.NaN })).toEqual([]);
+		expect(ids(rankJobs(clustered, { limit: 3.9 }))).toEqual(full.slice(0, 3));
+		expect(rankJobs([clustered[0]], { limit: 0 })).toEqual([]);
+		expect(rankJobs([clustered[0]], { limit: 3 })).toEqual([clustered[0]]);
+	});
+
+	it("ranks minimal RankableJob records including array departments and omitted posting dates", () => {
+		const subset: RankableJob[] = [
+			{ job_id: "a", org: "Yale", department: ["Research", "Data"], job_posting_date: "2026-12-16" },
+			{ job_id: "b", org: "Yale", department: ["Research"], job_posting_date: "2026-12-16" },
+			{ job_id: "c", org: "Duke", department: "Engineering" },
+			{ job_id: "d", org: "Penn", department: null, job_posting_date: "2026-12-16" },
+		];
+		const ranked = rankJobs(subset, { limit: 3 });
+		expect(ranked.map((j) => j.job_id)).toEqual(["d", "b", "a"]);
+		expect(rankJobs(subset).slice(0, 3).map((j) => j.job_id)).toEqual(["d", "b", "a"]);
 	});
 });
 

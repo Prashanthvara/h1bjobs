@@ -9,7 +9,10 @@ const pageUrl = site + "/jobs/research";
 const manageUrl = site + "/alerts/manage?t=m.token";
 const unsubscribePageUrl = site + "/alerts/unsubscribe?t=u.token";
 const oneClickUrl = site + "/api/alerts/unsubscribe?t=u.token";
-const options = { to, since: "Monday" as const, labels: [label], manageUrl, unsubscribePageUrl, oneClickUrl };
+const date = new Date("2026-12-21T11:00:00Z");
+// "H-1B" is wrapped to stay on one line. Ignore that when checking copy.
+const plain = (html: string) => html.replaceAll('<span style="white-space:nowrap">H-1B</span>', "H-1B");
+const options = { to, date, since: "Monday" as const, labels: [label], manageUrl, unsubscribePageUrl, oneClickUrl };
 
 function digest(fields: Partial<DigestJob> = {}): Digest {
 	const job: DigestJob = {
@@ -32,58 +35,135 @@ test("digest html escapes scraped text", () => {
 	expect(text).toContain("https://example.org/apply?a=1&b=2");
 });
 
-test("digest has postal address, manage and unsubscribe links, and RFC 8058 headers", () => {
+test("digest carries the approved copy, links and RFC 8058 headers", () => {
 	expect(FROM).toEqual({ name: "H1B Cap-Exempt Jobs", address: "alerts@h1bcapexemptjobs.com" });
 	expect(POSTAL_ADDRESS).toBe("70 N Gould St, Sheridan, WY 82801");
-	const message = digestEmail({ ...options, digest: digest() });
+	const data = digest({ h1b_approvals: 1293, job_posting_date: "2026-12-18" });
+	data.total = data.sections[0].total = 88;
+	const message = digestEmail({ ...options, digest: data });
 	expect(message.to).toBe(to);
-	expect(message.subject).toBe("Analyst at JHU");
+	expect(message.subject).toBe("JHU is hiring: Analyst + 87 more");
 	expect(message.headers).toEqual({
 		"List-Unsubscribe": `<${oneClickUrl}>`,
 		"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 	});
-	const replyTo = "help@example.org";
-	expect(digestEmail({ ...options, digest: digest(), replyTo }).headers?.["Reply-To"]).toBe(replyTo);
 	for (const body of [message.html, message.text]) {
-		expect(body).toContain("1 new research jobs since Monday");
-		expect(body).toContain("Baltimore, MD");
-		expect(body).toContain("Browse all research jobs");
-		expect(body).toContain(pageUrl);
-		expect(body).toContain("Manage alerts");
-		expect(body).toContain(manageUrl);
-		expect(body).toContain("Unsubscribe");
-		expect(body).toContain(unsubscribePageUrl);
+		for (const copy of [
+			"h1bcapexemptjobs.com", "88 new research jobs", "December 21, 2026",
+			"Jobs at universities, hospitals and research institutes that can sponsor an H-1B any time of year, with no lottery.",
+			"1,293 H-1B approvals", "Posted Dec 18", "Baltimore, MD", "Browse research jobs", "Showing 1 of 88",
+			"Why these employers?", "Approval counts cover the whole employer in its latest reported year.",
+			"Not the right jobs?", "Change your alert", "Found a job?", "Stop these emails",
+			"signed up for research job alerts on h1bcapexemptjobs.com. Sent Mondays and Thursdays, only when we find new matches.",
+			"Unsubscribe", POSTAL_ADDRESS, manageUrl, unsubscribePageUrl, pageUrl + "?source=job-alert",
+		]) expect(plain(body)).toContain(body === message.html ? escapeHtml(copy) : copy);
 		expect(body).not.toContain(oneClickUrl);
-		expect(body).toContain(POSTAL_ADDRESS);
+		expect(body).not.toMatch(/will sponsor/i);
 	}
-	expect(message.text).toContain("You get this because you asked for alerts for research jobs on h1bcapexemptjobs.com. Sent Mondays and Thursdays, only when there's something new.");
-	expect(message.html).toContain(`href="${manageUrl}"`);
-	expect(message.html).toContain(`href="${unsubscribePageUrl}"`);
-	expect(message.html).toContain(`href="${pageUrl}"`);
+	expect(message.html).not.toContain("<img");
+	expect(message.html).toContain(`href="${site}"`);
+	expect(message.html).toContain('aria-label="View Analyst"');
 });
 
-test("multiple alerts use the full total, a generic heading and a browse link per section", () => {
-	const data = digest();
-	const second = digest({ job_id: "2", location: ["Dover, OH"] }).sections[0];
-	const ohio = site + "/jobs/in/ohio";
-	data.sections.push({ ...second, label: "jobs in Ohio", pageUrl: ohio, total: 12 });
-	const message = digestEmail({
-		...options, labels: [label, "jobs in Ohio"], since: "Thursday", digest: { ...data, total: 13, shown: 2 },
-	});
-	for (const body of [message.html, message.text]) {
-		expect(body).toContain("13 new jobs since Thursday");
-		expect(body).toContain("Browse all research jobs");
-		expect(body).toContain("Browse all jobs in Ohio");
-		expect(body).toContain(ohio);
-		expect(body).toContain("jobs in Ohio (12)");
-		expect(body).toContain("alerts for research jobs and jobs in Ohio on");
+test("the reply address appears only when set", () => {
+	const replyTo = "help@example.org";
+	const withReply = digestEmail({ ...options, digest: digest(), replyTo });
+	expect(withReply.headers?.["Reply-To"]).toBe(replyTo);
+	expect(withReply.html).toContain(replyTo);
+	expect(withReply.text).toContain(replyTo);
+	expect(digestEmail({ ...options, digest: digest() }).text).not.toContain("Reply to this email");
+});
+
+test("missing facts are left out, and dates keep their calendar day", () => {
+	const text = (fields: Partial<DigestJob>) => digestEmail({ ...options, digest: digest(fields) }).text;
+	expect(text({ h1b_approvals: 1, job_posting_date: "2026-12-01" })).toContain("1 H-1B approval · Posted Dec 1\n");
+	for (const h1b_approvals of [0, null, undefined]) expect(text({ h1b_approvals })).not.toContain("H-1B approval ");
+	for (const job_posting_date of ["soon", "2026-13-45", null, undefined]) {
+		const body = text({ h1b_approvals: 5, job_posting_date });
+		expect(body).toContain("5 H-1B approvals\n");
+		expect(body).not.toMatch(/Posted|Invalid/);
 	}
+	expect(text({})).not.toContain("Showing");
+});
+
+test("several alerts get their own headings, counts and browse links", () => {
+	const data = digest({ org: "Yale University" });
+	const second = digest({ job_id: "2", org: "Duke University" }).sections[0];
+	const other = digest({ job_id: "3", org: "OSU" }).sections[0];
+	const ohio = site + "/jobs/in/ohio";
+	data.sections.push(
+		{ ...second, label: "jobs in Ohio", pageUrl: ohio, total: 10 },
+		{ ...other, label: "Other new jobs", pageUrl: site + "/", total: 2 },
+	);
+	const message = digestEmail({ ...options, labels: [label, "jobs in Ohio", "jobs"], digest: { ...data, total: 13, shown: 3 } });
+	expect(message.html).toContain("Also new: Duke University and OSU.");
+	for (const body of [message.html, message.text]) {
+		for (const copy of [
+			"13 new jobs", "Research jobs", "Jobs in Ohio", "Showing 1 of 10", "Other new jobs", "Showing 1 of 2",
+			"Browse research jobs", "Browse jobs in Ohio", "Browse all jobs", ohio, "Change your alerts",
+			"signed up for alerts for research jobs, jobs in Ohio and all jobs on",
+		]) expect(body).toContain(copy);
+		expect(body).not.toContain("Browse Other new jobs");
+		expect(body).not.toContain("Showing 1 of 1<");
+	}
+});
+
+test("a page link that already has a query keeps it", () => {
+	const data = digest();
+	data.sections[0] = { ...data.sections[0], label: "research jobs in Florida", pageUrl: pageUrl + "?state=FL" };
+	const { text } = digestEmail({ ...options, labels: ["research jobs in Florida"], digest: data });
+	expect(text).toContain(`Browse research jobs in Florida: ${pageUrl}?state=FL&source=job-alert`);
+	expect(text).toContain("signed up for alerts for research jobs in Florida on");
+});
+
+test("styles cover dark mode, phones and classic Outlook", () => {
+	const { html } = digestEmail({ ...options, digest: digest() });
+	expect(html).toContain('<meta name="color-scheme" content="light dark">');
+	expect(html).toContain("@media (prefers-color-scheme:dark)");
+	expect(html).toContain("@media only screen and (max-width:480px)");
+	expect(html).toContain("<!--[if mso]>");
+	expect(html).toContain("mso-padding-alt");
+	expect(html).not.toMatch(/@import|<link\b|<script/);
+});
+
+test("every email uses the website's font, sizes and weights", () => {
+	const data = digest({ h1b_approvals: 5, job_posting_date: "2026-12-18" });
+	data.sections.push({ ...data.sections[0], label: "jobs in Ohio" });
+	for (const { html } of [
+		digestEmail({ ...options, digest: data }),
+		confirmationEmail({ to, label, confirmUrl: site }),
+		founderEmail({ to, subject: "Watchdog", lines: ["Run failed"] }),
+	]) {
+		expect(html).toContain(`url(${site}/fonts/outfit-latin.woff2)`);
+		const body = html.slice(html.indexOf("<table"));
+		const values = (property: string) => new Set([...body.matchAll(new RegExp(`${property}:([^;"]+)`, "g"))].map(match => match[1]));
+		expect([...values("font-family")]).toEqual(["Outfit,'Avenir Next',Arial,sans-serif"]);
+		for (const size of values("font-size")) expect(["0", "14px", "16px", "18px", "20px", "36px"]).toContain(size);
+		for (const weight of values("font-weight")) expect(["400", "600", "700"]).toContain(weight);
+		expect(body).not.toContain("italic");
+		// Some mail apps do not pass a font down into nested tables, so each size must bring its own.
+		for (const [style] of body.matchAll(/style="[^"]*font-size:[1-9][^"]*"/g)) expect(style).toContain("font-family");
+	}
+});
+
+test("a full digest stays under Gmail's clipping limit", () => {
+	const data = digest({ job_title: "Long title ".repeat(12), h1b_approvals: 500, job_posting_date: "2026-12-18" });
+	data.sections[0].jobs = Array.from({ length: 10 }, () => data.sections[0].jobs[0]);
+	expect(Buffer.byteLength(digestEmail({ ...options, digest: data }).html)).toBeLessThan(60_000);
+});
+
+test("handles string location values alongside array location values", () => {
+	const data = digest({ location: "Baltimore, MD" });
+	const message = digestEmail({ ...options, digest: data });
+	expect(message.html).toContain("Baltimore, MD");
+	expect(message.text).toContain("JHU · Baltimore, MD");
 });
 
 test("job titles are only linked for absolute http(s) urls", () => {
 	for (const url of ["/relative/path", "ftp://example.org/job", null]) {
 		const { html, text } = digestEmail({ ...options, digest: digest({ url }) });
 		expect(html).toContain("Analyst");
+		expect(html).not.toContain(">View</a>");
 		expect(html).not.toContain('href="/relative/path"');
 		expect(html).not.toContain("ftp://");
 		expect(text).not.toContain("ftp://");
@@ -95,7 +175,7 @@ test("the all-jobs alert reads naturally", () => {
 	const message = confirmationEmail({ to, label: "jobs", confirmUrl: site + "/alerts/confirm?t=t" });
 	expect(message.subject).toBe("Confirm your alerts for all jobs");
 	const digestMessage = digestEmail({ ...options, labels: ["jobs"], digest: digest() });
-	expect(digestMessage.text).toContain("asked for alerts for all jobs on");
+	expect(digestMessage.text).toContain("signed up for alerts for all jobs on");
 });
 
 test("digest never contains sponsor or visa badge copy", () => {
@@ -103,18 +183,23 @@ test("digest never contains sponsor or visa badge copy", () => {
 	expect(html + text).not.toMatch(/sponsored|mercor|visa mentioned/i);
 });
 
-test("confirmation email has one confirm link, 7-day note, no visitor text", () => {
+test("confirmation email has one confirm link, says who it is from, and has no visitor text", () => {
 	const confirmUrl = site + "/alerts/confirm?t=token";
 	const message = confirmationEmail({ to, label, confirmUrl });
 	expect(message.to).toBe(to);
 	expect(message.subject).toBe("Confirm your alerts for research jobs");
-	expect(message.html.match(/<a\b/g)).toHaveLength(1);
+	expect(message.html.match(/<a\b/g)).toHaveLength(2);
+	expect(message.html).toContain(`href="${site}"`);
+	expect(message.html).toContain("Confirm and we&#39;ll send new cap-exempt jobs on Mondays and Thursdays.");
 	expect(message.html).toContain(`href="${confirmUrl}"`);
 	for (const body of [message.html, message.text]) {
 		expect(body.split(confirmUrl)).toHaveLength(2);
 		expect(body).toContain("Confirm my alert");
 		expect(body).toContain("7 days");
-		expect(body).toContain("If you didn't ask for this, ignore it");
+		const copy = body === message.html ? escapeHtml : (text: string) => text;
+		expect(body).toContain(copy("If you didn't ask for this, ignore it"));
+		expect(plain(body)).toContain("We find jobs at universities, hospitals and research institutes that can sponsor an H-1B any time of year, with no lottery.");
+		expect(body).toContain(copy("We'll email you on Mondays and Thursdays, only when we find new matches."));
 		expect(body).not.toContain(to);
 		expect(body).toContain(POSTAL_ADDRESS);
 	}

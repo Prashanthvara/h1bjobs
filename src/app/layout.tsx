@@ -58,7 +58,7 @@ export default function RootLayout({
     // Keeps page changes from animating the scroll to top, given the smooth scrolling in globals.css.
     <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth">
       <head />
-      <body className={`${outfit.variable} antialiased`}>
+      <body className={`${outfit.variable} font-sans antialiased`}>
 
         {children}
         <CloudflareAnalytics />

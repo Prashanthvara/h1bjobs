@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseStateCode, splitList, stateCodeForName, stateNameForCode } from "./facets";
 import {
 	filterJobs,
 	filterJobsByOrg,
@@ -7,6 +8,9 @@ import {
 	getKeywordOptions,
 	getOrgOptions,
 	isNewJob,
+	jobMatchesField,
+	jobMatchesState,
+	parseLandingStateParam,
 	searchJobs,
 } from "./jobFilterUtils";
 import type { Job } from "./jobTypes";
@@ -71,7 +75,55 @@ describe("filters", () => {
 		const filters = { ...none, department: "Data", keyword: "SQL", locations: ["state:NC", "city:Reno, NV"] };
 		expect(filterJobs([a, b], filters)).toEqual([a]);
 		expect(filterJobs([a, b], filters, "keyword")).toEqual([a, b]);
-		expect(filterJobs([a, b], { ...none, locations: ["state:NC"] })).toEqual([b]);
+		// Both dash ("Remote - NC") and comma ("Durham, NC") formats match state:NC, agreeing with landing pages and email alerts.
+		expect(filterJobs([a, b], { ...none, locations: ["state:NC"] })).toEqual([a, b]);
+	});
+
+	it("matches departments case-insensitively and across spellings", () => {
+		const c = job({ job_id: "c", department: ["research", "Clinical Care"], location: null });
+		expect(jobMatchesField(c.department, "Research")).toBe(true);
+		expect(jobMatchesField(c.department, "clinical care")).toBe(true);
+		expect(jobMatchesField(null, "Research")).toBe(false);
+		expect(filterJobs([a, b, c], { ...none, department: "Research" })).toEqual([a, c]);
+	});
+
+	it("matches states across comma, dash, en-dash, string, array, and missing values", () => {
+		expect(parseStateCode("Ann Arbor, MI")).toBe("MI");
+		expect(parseStateCode("Hybrid - Baltimore, MD")).toBe("MD");
+		expect(parseStateCode("Remote - OH")).toBe("OH");
+		expect(parseStateCode("Remote – FL")).toBe("FL");
+		expect(parseStateCode("Remote - US")).toBeNull();
+		expect(parseStateCode("Abu Dhabi, AE")).toBeNull();
+		expect(parseStateCode(null)).toBeNull();
+		expect(stateNameForCode("fl")).toBe("Florida");
+		expect(stateNameForCode("constructor")).toBeNull();
+		expect(stateCodeForName("Florida")).toBe("FL");
+		expect(jobMatchesState("Gainesville, FL", "FL")).toBe(true);
+		expect(jobMatchesState(["Remote - US", "Remote - FL"], "FL")).toBe(true);
+		expect(jobMatchesState(null, "FL")).toBe(false);
+		expect(jobMatchesState("Gainesville, FL", "XX")).toBe(false);
+		expect(splitList(["Research", null as unknown as string, "  "])).toEqual(["Research"]);
+	});
+
+	it("includes dash-format states in location dropdown options", () => {
+		const jobs = [job({ location: ["Reno, NV", "Remote - NC"] }), job({ location: "Durham, NC" })];
+		expect(getJobLocationOptions(jobs)).toEqual([
+			{
+				label: "North Carolina",
+				options: [
+					{ value: "state:NC", label: "North Carolina", count: 2 },
+					{ value: "city:Durham, NC", label: "Durham, NC", count: 1 },
+					{ value: "city:Remote - NC", label: "Remote - NC", count: 1 },
+				],
+			},
+			{
+				label: "Nevada",
+				options: [
+					{ value: "state:NV", label: "Nevada", count: 1 },
+					{ value: "city:Reno, NV", label: "Reno, NV", count: 1 },
+				],
+			},
+		]);
 	});
 
 	it("matches employers across spellings, and treats blank as unset", () => {
@@ -81,5 +133,17 @@ describe("filters", () => {
 
 	it("searches employer, skills, location, and department", () => {
 		expect(["yale", "sql", "reno", "research"].map((query) => searchJobs([a, b], query))).toEqual([[a], [a], [a], [a]]);
+	});
+});
+
+describe("parseLandingStateParam", () => {
+	it("handles missing, valid, and broken ?state= parameters", () => {
+		expect(parseLandingStateParam(new URLSearchParams(""))).toEqual({ status: "none" });
+		expect(parseLandingStateParam(new URLSearchParams("state=FL"))).toEqual({ status: "valid", code: "FL", name: "Florida" });
+		expect(parseLandingStateParam(new URLSearchParams("state=fl"))).toEqual({ status: "valid", code: "FL", name: "Florida" });
+		expect(parseLandingStateParam(new URLSearchParams("state="))).toEqual({ status: "invalid", raw: "" });
+		expect(parseLandingStateParam(new URLSearchParams("state=XX"))).toEqual({ status: "invalid", raw: "XX" });
+		expect(parseLandingStateParam(new URLSearchParams("state=constructor"))).toEqual({ status: "invalid", raw: "constructor" });
+		expect(parseLandingStateParam(new URLSearchParams("state=FL&state=NY"))).toEqual({ status: "invalid", raw: "FL, NY" });
 	});
 });

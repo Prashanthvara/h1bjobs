@@ -53,6 +53,8 @@ next-env.d.ts
 # local docs / plans
 /docs/*
 !/docs/email-alerts-runbook.md
+!/docs/email-alerts-checks.md
+/.alerts-preview/
 
 # local analytics / security exports (never commit — this repo is public)
 # Root-scoped on purpose: a blanket *.csv would swallow legitimate data files

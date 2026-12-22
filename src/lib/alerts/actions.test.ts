@@ -19,7 +19,9 @@ function fakeDeps() {
 	const pending: Promise<unknown>[] = [];
 	const db = {
 		subscribe: vi.fn<AlertsDb["subscribe"]>().mockResolvedValue(reservation),
-		markConfirmSent: vi.fn<AlertsDb["markConfirmSent"]>().mockResolvedValue(true),
+		prepareConfirmation: vi.fn<AlertsDb["prepareConfirmation"]>().mockResolvedValue(true),
+		finishConfirmation: vi.fn<AlertsDb["finishConfirmation"]>().mockResolvedValue(true),
+		previewConfirmation: vi.fn<AlertsDb["previewConfirmation"]>().mockResolvedValue({ label: "jobs in Ohio" }),
 		confirm: vi.fn<AlertsDb["confirm"]>().mockResolvedValue({ ok: false }),
 		removeAlert: vi.fn<AlertsDb["removeAlert"]>().mockResolvedValue(true),
 		unsubscribe: vi.fn<AlertsDb["unsubscribe"]>().mockResolvedValue(false),
@@ -31,7 +33,7 @@ function fakeDeps() {
 		db: db as unknown as AlertsDb, send, verifyTurnstile, now: () => now,
 		cfg: {
 			siteUrl, tokenSecret: secret, sendingEnabled: true, founderEmail: null, replyTo: null,
-			supabaseUrl: siteUrl, serviceKey: "service", anonKey: "anon", turnstileSecret: "secret",
+			pilot: false, supabaseUrl: siteUrl, serviceKey: "service", anonKey: "anon", turnstileSecret: "secret",
 		},
 		waitUntil: (promise) => pending.push(promise),
 		loadPages: async () => [{ kind: "state", path: "in/ohio", name: "Ohio", count: 40 }],
@@ -55,16 +57,17 @@ test("subscribe returns identical 200 for new, existing, suppressed and disposab
 	expect(send).toHaveBeenCalledTimes(1);
 });
 
-test("rejects malformed requests but silently drops invalid addresses and unknown pages", async () => {
+test("rejects malformed requests but silently drops invalid addresses and rejects stale pages", async () => {
 	const { deps, db } = fakeDeps();
 	for (const body of [null, [], "bad", { kind: "all" }, { ...signup, email: 1 }, { ...signup, kind: "city" },
 		{ ...signup, value: undefined }, { ...signup, kind: "all", value: 5 }]) {
 		expect(await handleSubscribe(body, ip, deps)).toEqual({ status: 400, json: { ok: false } });
 	}
-	for (const body of [{ ...signup, email: "bad" }, { ...signup, email: "Kate@jhu.edu" }, { ...signup, value: "mars" }]) {
+	for (const body of [{ ...signup, email: "bad" }, { ...signup, email: "Kate@jhu.edu" }]) {
 		expect(await handleSubscribe(body, ip, deps)).toEqual(accepted);
 	}
 	expect(db.subscribe).not.toHaveBeenCalled();
+	expect((await handleSubscribe({ ...signup, value: "mars" }, ip, deps)).status).toBe(409);
 	deps.cfg.sendingEnabled = false;
 	expect(await handleSubscribe({ ...signup, kind: "all", value: undefined }, "unknown", deps)).toEqual(accepted);
 	expect(db.subscribe).toHaveBeenCalledWith(expect.objectContaining({ value: "", ip: "unknown", ipRange: "unknown" }));
@@ -74,7 +77,9 @@ test("honeypot and failed turnstile send nothing", async () => {
 	const { deps, db, verifyTurnstile, pending, send } = fakeDeps();
 	expect(await handleSubscribe({ ...signup, website: "spam" }, ip, deps)).toEqual(accepted);
 	verifyTurnstile.mockResolvedValue(false);
-	expect(await handleSubscribe(signup, ip, deps)).toEqual(accepted);
+	expect((await handleSubscribe(signup, ip, deps)).status).toBe(422);
+	verifyTurnstile.mockResolvedValue(null);
+	expect((await handleSubscribe(signup, ip, deps)).status).toBe(503);
 	expect(verifyTurnstile).toHaveBeenCalledWith("challenge", ip);
 	expect(db.subscribe).not.toHaveBeenCalled();
 	expect(pending).toHaveLength(0);
@@ -85,7 +90,7 @@ test("label comes from the page list, not the request", async () => {
 	const { deps, db, send, pending } = fakeDeps();
 	await handleSubscribe({ ...signup, email: " Alice@JHU.edu ", label: "<b>hacked</b>" }, ip, deps);
 	expect(db.subscribe).toHaveBeenCalledWith({
-		email: signup.email, kind: "state", value: "ohio", label: "jobs in Ohio", ip, ipRange: "192.0.2.0/24", now,
+		resend: false, email: signup.email, kind: "state", value: "ohio", label: "jobs in Ohio", ip, ipRange: "192.0.2.0/24", now,
 	});
 	await Promise.all(pending);
 	expect(send.mock.calls[0][0].subject).toBe("Confirm your alerts for jobs in Ohio");
@@ -102,25 +107,26 @@ test("confirm send is deferred to waitUntil and skipped when sending disabled", 
 	expect(await handleSubscribe(signup, ip, deps)).toEqual(accepted);
 	expect(pending).toHaveLength(1);
 	await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
-	expect(db.markConfirmSent).not.toHaveBeenCalled();
+	expect(db.finishConfirmation).not.toHaveBeenCalled();
 	release();
 	await Promise.all(pending);
 	const token = send.mock.calls[0][0].text.match(/https:\/\/example\.org\/alerts\/confirm\?t=([\w-]{43})/)![1];
-	expect(db.markConfirmSent).toHaveBeenCalledWith({ alertId: "a", tokenHash: await hashToken(token), now });
+	expect(db.finishConfirmation).toHaveBeenCalledWith({ alertId: "a", tokenHash: await hashToken(token), outcome: "sent", now });
 
 	deps.cfg.sendingEnabled = false;
 	await handleSubscribe(signup, ip, deps);
 	await sendConfirmation("a", signup.email, "jobs", deps);
 	expect(pending).toHaveLength(1);
 	expect(send).toHaveBeenCalledOnce();
-	expect(db.markConfirmSent).toHaveBeenCalledOnce();
+	expect(db.finishConfirmation).toHaveBeenCalledOnce();
 });
 
-test("a failed send never stores a token", async () => {
+test("the hash is persisted before sending and definite throttles enter recovery", async () => {
 	const { deps: { db, cfg, send, now } } = fakeDeps();
 	vi.mocked(send).mockResolvedValue({ ok: false, error: "quota", retryable: true, suppressed: false });
 	await sendConfirmation("a", signup.email, "jobs", { db, cfg, send, now });
-	expect(db.markConfirmSent).not.toHaveBeenCalled();
+	expect(db.prepareConfirmation).toHaveBeenCalledBefore(vi.mocked(send));
+	expect(db.finishConfirmation).toHaveBeenCalledWith(expect.objectContaining({ outcome: "retry" }));
 });
 
 test("founder gets at most one warning per hour above 20 pending signups", async () => {
@@ -150,12 +156,13 @@ test("expired and tampered tokens render the expired state", async () => {
 	expect(db.unsubscribe).not.toHaveBeenCalled();
 });
 
-test("confirmation uses only the token hash and redirects with an encoded label", async () => {
+test("confirmation issues a separate review token without leaking criteria in the redirect", async () => {
 	const { deps, db } = fakeDeps();
 	const { token, hash } = await newConfirmToken();
 	db.confirm.mockResolvedValue({ ok: true, kind: "field", value: "rd", label: "R&D jobs" });
-	expect(await handleConfirm(token, deps)).toEqual({ status: 303, redirect: "/alerts/confirm?done=R%26D%20jobs" });
-	expect(db.confirm).toHaveBeenCalledWith({ tokenHash: hash, now });
+	const result = await handleConfirm(token, deps);
+	expect(result).toMatchObject({ status: 303, redirect: "/alerts/confirm?done=1" });
+	expect(db.confirm).toHaveBeenCalledWith({ tokenHash: hash, reviewHash: await hashToken(result.reviewToken!), now });
 });
 
 test("one-click unsubscribe is 200 even when already unsubscribed", async () => {
@@ -216,6 +223,7 @@ vi.mock("@opennextjs/cloudflare", () => ({
 	getCloudflareContext: vi.fn(async () => ({
 		env: {
 			SUPABASE_URL: siteUrl, SUPABASE_SERVICE_ROLE_KEY: "service", SUPABASE_ANON_KEY: "anon",
+			ALERTS_SIGNUP_MODE: "public", ALERTS_SENDING_ENABLED: "true", EMAIL: { send: vi.fn() },
 			ALERTS_TOKEN_SECRET: secret, TURNSTILE_SECRET_KEY: "secret", NEXT_PUBLIC_SITE_URL: siteUrl,
 		},
 		ctx: { waitUntil: vi.fn() },
@@ -341,10 +349,48 @@ test("subscribe route validates JSON and passes the real IP and allowed hostname
 	}
 });
 
-test("a thrown setup error returns the same accepted response and logs a fixed string", async () => {
+test("a thrown setup error returns a retryable response and logs a fixed string", async () => {
 	const log = vi.spyOn(console, "error").mockImplementation(() => {});
 	const result = await guardSubscribe(async () => { throw new Error("Missing SUPABASE_URL for alice@jhu.edu"); });
-	expect(result).toEqual(accepted);
+	expect(result.status).toBe(503);
 	expect(log).toHaveBeenCalledWith("Alert signup could not be processed");
 	await expect(guardSubscribe(async () => ({ status: 400, json: { ok: false } }))).resolves.toEqual({ status: 400, json: { ok: false } });
+});
+
+test("pilot hides nonmembers, stale targets return 409 and data outages return 503", async () => {
+	const { deps, db } = fakeDeps();
+	deps.recipients = ["pilot@example.org"];
+	expect(await handleSubscribe(signup, ip, deps)).toEqual(accepted);
+	expect(db.subscribe).not.toHaveBeenCalled();
+	deps.recipients = null;
+	expect((await handleSubscribe({ ...signup, version: 9 }, ip, deps)).status).toBe(409);
+	deps.loadPages = vi.fn().mockRejectedValue(new Error("offline"));
+	expect((await handleSubscribe(signup, ip, deps)).status).toBe(503);
+	db.subscribe.mockRejectedValueOnce(new Error("offline"));
+	expect((await handleSubscribe({ ...signup, kind: "all", value: "" }, ip, deps)).status).toBe(503);
+	expect(deps.loadPages).toHaveBeenCalledOnce();
+});
+
+test("v2 accepts both validated facets, including a resend with zero current intersections", async () => {
+	const { deps, db } = fakeDeps();
+	deps.loadPages = async () => [
+		{ kind: "field", name: "Research", path: "research", count: 1 },
+		{ kind: "state", name: "Florida", path: "in/florida", count: 1 },
+	];
+	const body = { ...signup, version: 2, kind: "field_state", value: "research/florida", resend: true };
+	expect(await handleSubscribe(body, ip, deps)).toEqual(accepted);
+	expect(db.subscribe).toHaveBeenCalledWith(expect.objectContaining({ resend: true, label: "research jobs in Florida" }));
+});
+
+test("disabled or unconfigured signup returns an outage before any storage", async () => {
+	const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+	const { POST } = await import("@/app/api/alerts/subscribe/route");
+	routeDb.subscribe.mockClear();
+	for (const mode of ["closed", "pilot", "public"]) {
+		vi.mocked(getCloudflareContext).mockResolvedValueOnce({
+			env: { ALERTS_SIGNUP_MODE: mode },
+		} as unknown as ReturnType<typeof getCloudflareContext>);
+		expect((await POST(new Request(siteUrl, { method: "POST", body: JSON.stringify(signup) }))).status).toBe(503);
+	}
+	expect(routeDb.subscribe).not.toHaveBeenCalled();
 });

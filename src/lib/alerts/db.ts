@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import type { dbConfig } from "@/lib/alerts/config";
 import type { AlertTarget, SubscriberAlert } from "@/lib/alerts/types";
 
 interface RpcClient {
@@ -26,15 +27,21 @@ interface ClaimedDelivery {
 }
 
 export interface AlertsDb {
-	subscribe(a: AlertTarget & { email: string; ip: string; ipRange: string; now: Date }): Promise<{
+	subscribe(a: AlertTarget & { email: string; ip: string; ipRange: string; now: Date; resend?: boolean }): Promise<{
 		action: string;
 		alertId: string | null;
 		subscriberId: string | null;
 		pendingLastHour: number;
 	}>;
-	markConfirmSent(a: { alertId: string; tokenHash: string; now: Date }): Promise<boolean>;
+	prepareConfirmation(a: { alertId: string; tokenHash: string; now: Date }): Promise<boolean>;
+	finishConfirmation(a: { alertId: string; tokenHash: string; outcome: "retry" | "sent" | "failed" | "unknown"; now: Date }): Promise<boolean>;
+	previewConfirmation(tokenHash: string, now: Date): Promise<{ label: string } | null>;
+	review(reviewHash: string, now: Date): Promise<(AlertTarget & { pending: { id: string; label: string }[] }) | null>;
+	approve(reviewHash: string, alertId: string, now: Date): Promise<boolean>;
+	canSend(deliveryId: string): Promise<boolean>;
+	readiness(): Promise<{version: number; overdue: number; unknown: number; complaints: number}>;
 	dueConfirmations(a: { limit: number; now: Date }): Promise<{ alertId: string; email: string; label: string }[]>;
-	confirm(a: { tokenHash: string; now: Date }): Promise<{ ok: false } | ({ ok: true } & AlertTarget)>;
+	confirm(a: { tokenHash: string; reviewHash: string; now: Date }): Promise<{ ok: false } | ({ ok: true } & AlertTarget)>;
 	manageList(a: { subscriberId: string }): Promise<ManagedSubscriber | null>;
 	removeAlert(a: { subscriberId: string; alertId: string }): Promise<boolean>;
 	unsubscribe(a: { subscriberId: string; now: Date }): Promise<boolean>;
@@ -55,15 +62,15 @@ export interface AlertsDb {
 	purge(a: { now: Date }): Promise<{ alerts: number; subscribers: number; rateLimits: number }>;
 }
 
-export function createAlertsDb(url: string, serviceKey: string): AlertsDb {
-	return createAlertsDbWithClient(createClient(url, serviceKey, {
+export function createAlertsDb({ supabaseUrl, serviceKey, pilot }: ReturnType<typeof dbConfig>): AlertsDb {
+	return createAlertsDbWithClient(createClient(supabaseUrl, serviceKey, {
 		auth: { persistSession: false, autoRefreshToken: false },
-	}));
+	}), pilot);
 }
 
-export function createAlertsDbWithClient(client: RpcClient): AlertsDb {
+export function createAlertsDbWithClient(client: RpcClient, pilot = false): AlertsDb {
 	async function rpc<T>(name: string, params: object): Promise<T> {
-		const { data, error } = await client.rpc(name, params);
+		const { data, error } = await client.rpc(pilot ? "pilot_" + name : name, params);
 		if (error) throw new Error(`${name}: ${error.message}`);
 		return data as T;
 	}
@@ -74,15 +81,15 @@ export function createAlertsDbWithClient(client: RpcClient): AlertsDb {
 	}
 
 	return {
-		async subscribe({ email, kind, value, label, ip, ipRange, now }) {
+		async subscribe({ email, kind, value, label, ip, ipRange, now, resend = false }) {
 			const row = await rpc<{
 				action: string;
 				alert_id: string | null;
 				subscriber_id: string | null;
 				pending_last_hour: number;
-			}>("alerts_subscribe", {
+			}>("alerts_request", {
 				p_email: email, p_kind: kind, p_value: value, p_label: label,
-				p_ip: ip, p_ip_range: ipRange, p_now: now.toISOString(),
+				p_ip: ip, p_ip_range: ipRange, p_resend: resend, p_now: now.toISOString(),
 			});
 			return {
 				action: row.action,
@@ -92,8 +99,8 @@ export function createAlertsDbWithClient(client: RpcClient): AlertsDb {
 			};
 		},
 
-		markConfirmSent({ alertId, tokenHash, now }) {
-			return ok("alerts_mark_confirm_sent", {
+		prepareConfirmation({ alertId, tokenHash, now }) {
+			return ok("alerts_prepare_confirmation", {
 				p_alert_id: alertId, p_token_hash: tokenHash, p_now: now.toISOString(),
 			});
 		},
@@ -105,8 +112,34 @@ export function createAlertsDbWithClient(client: RpcClient): AlertsDb {
 			return rows.map(({ alert_id, email, label }) => ({ alertId: alert_id, email, label }));
 		},
 
-		confirm({ tokenHash, now }) {
-			return rpc("alerts_confirm", { p_token_hash: tokenHash, p_now: now.toISOString() });
+		finishConfirmation({ alertId, tokenHash, outcome, now }) {
+			return ok("alerts_finish_confirmation", {
+				p_alert_id: alertId, p_token_hash: tokenHash, p_outcome: outcome, p_now: now.toISOString(),
+			});
+		},
+
+		previewConfirmation(tokenHash, now) {
+			return rpc("alerts_preview_confirmation", { p_token_hash: tokenHash, p_now: now.toISOString() });
+		},
+
+		confirm({ tokenHash, reviewHash, now }) {
+			return rpc("alerts_activate", { p_token_hash: tokenHash, p_review_hash: reviewHash, p_now: now.toISOString() });
+		},
+
+		review(reviewHash, now) {
+			return rpc("alerts_review", { p_review_hash: reviewHash, p_now: now.toISOString() });
+		},
+
+		approve(reviewHash, alertId, now) {
+			return ok("alerts_approve", { p_review_hash: reviewHash, p_alert_id: alertId, p_now: now.toISOString() });
+		},
+
+		canSend(deliveryId) {
+			return ok("alerts_can_send", { p_delivery_id: deliveryId });
+		},
+
+		readiness() {
+			return rpc("alerts_readiness", {});
 		},
 
 		manageList({ subscriberId }) {

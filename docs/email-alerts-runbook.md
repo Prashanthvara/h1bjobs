@@ -1,6 +1,6 @@
 # Email alerts: owner runbook
 
-Everything below is done by the owner, in order. Nothing here is automated, and nothing in the code base applies migrations, deploys, edits DNS or sets secrets. Replace `you@yourdomain` with your own address.
+Keep new signups closed and sending off until the database and private pilot are ready. Never record credentials, live confirmation URLs or recipient addresses in this document. [Offline previews and readiness checks](email-alerts-checks.md) are available before configuring a live sender.
 
 Mail is sent Monday and Thursday at 11:00 UTC, retried at 12:00, with a watchdog check at 13:00. One cron expression (`0 * * * *`) drives all of it.
 
@@ -9,9 +9,9 @@ Mail is sent Monday and Thursday at 11:00 UTC, retried at 12:00, with a watchdog
 - [ ] Branch `feat/email-alerts` is reviewed and merged.
 - [ ] `npm test`, `npx tsc --noEmit`, `npm run lint` and `npm run build:cf` pass.
 
-## 1. Confirm the Workers Paid plan
+## 1. Check the Cloudflare account
 
-- [ ] Cloudflare dashboard, Workers & Pages, Plans. It must say Workers Paid. Email Sending, Queues and the 9-minute cron budget need it.
+- [ ] Confirm the account can send to unverified recipients, handle the event queues and complete a full run within the Worker budget. Check current [sending quotas](https://developers.cloudflare.com/email-service/platform/limits/) for this account. Reserve headroom for confirmations, retries and other senders on the account.
 
 ## 2. Ask Cloudflare about transactional use
 
@@ -24,23 +24,11 @@ Mail is sent Monday and Thursday at 11:00 UTC, retried at 12:00, with a watchdog
 - [ ] Dashboard, Email Sending (Compute, Email Service), add `h1bcapexemptjobs.com`.
 - [ ] The sender is `H1B Cap-Exempt Jobs <alerts@h1bcapexemptjobs.com>`. The Worker binding is `EMAIL` (already in `wrangler.jsonc` as `send_email`).
 
-## 4. DNS
+## 4. Verify DNS
 
-Current state of the domain: SPF `-all`, DMARC `p=reject` with strict alignment, an empty DKIM wildcard, no MX.
-
-- [ ] Onboarding shows the exact records to add. Add every one of them exactly as shown, with the proxy off for CNAMEs. Do not retype values from memory. They are:
-  - An SPF change. Keep a single SPF record on the apex. Merge the include shown by onboarding into it, keeping the hard fail: `v=spf1 include:<value shown by onboarding> -all`. Two SPF records is an error.
-  - The DKIM record(s) at `<selector>._domainkey.h1bcapexemptjobs.com` (CNAME or TXT, as shown). The empty wildcard DKIM record does not block specific selectors, but delete it if onboarding says it conflicts.
-  - The bounce domain records, including `cf-bounce._domainkey.h1bcapexemptjobs.com` and the related return-path records if shown. Confirm `cf-bounce._domainkey` resolves: `dig +short TXT cf-bounce._domainkey.h1bcapexemptjobs.com`.
-  - No MX is required for sending. Do not add one unless onboarding asks.
-- [ ] DMARC at `_dmarc.h1bcapexemptjobs.com`. Set this now, alongside the Email Sending records, and keep `p=reject`:
-
-  ```
-  v=DMARC1; p=reject; adkim=r; aspf=r; rua=mailto:you@yourdomain
-  ```
-
-  Why reject stays: the step 10 test mail goes only to your own inboxes, so a misconfiguration shows up as a rejection there without weakening spoofing protection for the domain. Only the alignment (relaxed) and the report address change. Do not go back to strict alignment (`adkim=s; aspf=s`): the return-path domain differs from the From domain, so strict alignment may fail alignment.
-- [ ] Wait for the dashboard to show the domain as verified.
+- [ ] Compare Cloudflare's onboarding records with the actual sender and return-path domains. Check DKIM, return-path MX and SPF, and DMARC. Keep the existing rejection policy. Avoid changing apex SPF or relaxing alignment solely because the checker reports strict mode.
+- [ ] Inspect real pilot headers for SPF, DKIM and DMARC passes, including alignment with the From domain. A subdomain return path may rely on aligned DKIM under strict DMARC. Resolve authentication failures before wider delivery.
+- [ ] Verify the postal address and use a monitored Reply-To address.
 
 ## 5. Turnstile widget
 
@@ -59,7 +47,9 @@ npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY
 npx wrangler secret put ALERTS_TOKEN_SECRET     # value: openssl rand -base64 32   (32+ random bytes)
 npx wrangler secret put TURNSTILE_SECRET_KEY
 npx wrangler secret put ALERTS_FOUNDER_EMAIL    # you@yourdomain, receives the watchdog and the busy-signup alert
-npx wrangler secret put ALERTS_REPLY_TO         # optional, you@yourdomain. Reply-To is added only when this is set
+npx wrangler secret put ALERTS_REPLY_TO         # monitored support mailbox
+npx wrangler secret put ALERTS_SIGNUP_MODE      # closed initially
+npx wrangler secret put ALERTS_HEARTBEAT_URL    # independent HTTPS monitor expecting an hourly POST
 ```
 
 - Generate the token secret with `openssl rand -base64 32`. Store it in your password manager. Changing it later invalidates every manage link already emailed (manage tokens are 60 days) and every unsubscribe link ever sent, so treat it as permanent.
@@ -75,10 +65,11 @@ npx wrangler secret put ALERTS_REPLY_TO         # optional, you@yourdomain. Repl
 
 ## 7. Apply the migrations to production
 
-Apply in this order, with the Supabase MCP or the SQL editor.
+Review migration history and apply only missing migrations in order. Test the migrations in disposable local PostgreSQL first. For an owner-only pilot on an existing project, skip production alert migrations and follow section 10. Pause sends and wait for in-flight runs to finish before upgrading.
 
 1. `supabase/migrations/20261217000000_job_first_seen_at.sql`
 2. `supabase/migrations/20261217000100_h1b_alerts.sql`
+3. `supabase/migrations/20261221000000_alert_delivery.sql`
 
 - [ ] Apply the first migration outside the job-scrape window. `create index` takes a lock that blocks writes to `public.job` while the index builds, and the scraper inserts jobs. The table is small so it is brief, but do not overlap a scrape. If you want no write lock at all, run these statements one by one, outside a transaction (SQL editor with no `begin`, not the MCP `apply_migration` wrapper):
 
@@ -91,115 +82,70 @@ Apply in this order, with the Supabase MCP or the SQL editor.
 
   Existing jobs stay `NULL` on purpose. Only jobs inserted from now on get a time, so the first digest has nothing old to blast out.
 - [ ] Apply the second migration. It creates the non-exposed `h1b_alerts` schema and the `public.alerts_*` RPC functions, which are executable only by `service_role`.
-- [ ] Run `supabase/tests/alerts.sql`. It runs inside `begin ... rollback`, so it leaves no rows. It must finish with no assertion error. If it errors, stop and read the message; nothing was committed. Confirm afterwards:
+- [ ] Apply the third migration as one transaction. It preserves old links, adds combined criteria, separates reservations from provider handoff, and snapshots the alert IDs in each delivery.
+- [ ] Run `supabase/tests/alerts.sql` and `supabase/tests/alert_delivery.sql` as the migration owner in an isolated test database only. Both roll back. Confirm `select public.alerts_readiness();` returns version 2 through the service role. Check aggregate counts before and after production migration.
 
-  ```sql
-  select count(*) from h1b_alerts.subscriber;   -- 0
-  ```
+## 8. Bounces and complaints
 
-## 8. Queue and event subscription (bounces and complaints)
+- [ ] Verify the queue `h1b-email-events`, the dead-letter queue `h1b-email-events-dlq`, and the jobs Worker consumer. The binding already exists in the repository. Create only missing resources.
+- [ ] Check the active subscription for the sender domain includes both `message.bounced` and `message.complained`. Configure a Cloudflare notification for nonempty dead letters. Use event fixtures to test suppression without generating real complaints.
 
-- [ ] Create the queue:
+## 9. Deploy closed
 
-  ```
-  npx wrangler queues create h1b-email-events
-  npx wrangler queues create h1b-email-events-dlq
-  ```
+- [ ] Leave `NEXT_PUBLIC_ALERTS_ENABLED` and `ALERTS_SENDING_ENABLED` unset. Set `ALERTS_SIGNUP_MODE=closed`. Run the build, deploy and revalidation with `npm run deploy` in the intended environment. Verify a closed POST responds with 503 before storing an address.
+- [ ] Check `npm run alerts:check -- --remote`, the deployed hourly trigger, Worker logs, migration status and private link routes. Verify the external monitor can detect a missing ping. Start paging only when sending is enabled.
 
-- [ ] In the dashboard, Email Sending, Event subscriptions: create a subscription for `h1bcapexemptjobs.com` that sends to queue `h1b-email-events`. Select at least `cf.email.sending.message.bounced` and `cf.email.sending.message.complained`. Add other events if you like; the consumer ignores ones it does not use.
-- [ ] Edit `wrangler.jsonc`: replace the commented block with
+## 10. Pilot with controlled inboxes
 
-  ```jsonc
-  "queues": {
-  	"consumers": [{
-  		"queue": "h1b-email-events",
-  		"max_retries": 5,
-  		"dead_letter_queue": "h1b-email-events-dlq"
-  	}]
-  },
-  ```
+Use the live job feed with a dedicated pilot schema and password-protected Worker. Keep the live site closed. The server key is project-wide, so the separate namespace protects against accidental writes by the app but does not limit the privileges of a stolen key.
 
-  and commit it.
+- [ ] Check that `public.job.first_seen_at` is populated, `extensions.citext` exists, and no `h1b_alerts_pilot` schema or `public.pilot_alerts_*` functions exist. If the extension is missing, review its installation separately. If the pilot already exists, check the version and permissions before reuse.
+- [ ] Generate the one-time setup with `node scripts/alerts-pilot-sql.mjs > /tmp/alerts-pilot.sql`. Review it and execute it once as a single transaction. It refuses existing pilot objects. Keep this SQL outside the production migration history. Never load fixtures into the live project. Verify all seven tables have RLS enabled, anonymous and authenticated users cannot run the RPCs, and `public.pilot_alerts_readiness()` returns version 2 for the service role.
+- [ ] Use a clean build directory, a dedicated Turnstile widget and the exact pilot HTTPS origin for both build-time and runtime `NEXT_PUBLIC_SITE_URL` with no trailing slash. Set the pilot widget site key and `NEXT_PUBLIC_ALERTS_ENABLED=true` at build time only in that directory. Run these commands there.
 
-## 9. Deploy with sending off
-
-- [ ] `npm run deploy` (builds, deploys, revalidates). `ALERTS_SENDING_ENABLED` must be unset and `NEXT_PUBLIC_ALERTS_ENABLED` unset, so the button is hidden and no mail can leave.
-- [ ] Check the hourly trigger in the dashboard, Worker, Triggers: `0 * * * *`. Check Logs for `Alerts cron start, sending enabled: false`.
-- Sign-ups made while sending is off still create pending rows and reserve daily quota. Their confirmations go out within the first hour after `ALERTS_SENDING_ENABLED=true`. Purge removes pending rows older than 7 days.
-
-## 10. Two test cycles
-
-Use only your own addresses (Gmail, Outlook, a .edu address, and one more of your own).
-
-Turn sending on for the test (still no public button):
-
-```
-npx wrangler secret put ALERTS_SENDING_ENABLED     # value: true
+```sh
+npm run build:cf -- --config wrangler.pilot.jsonc --openNextConfigPath open-next.pilot.config.ts
+npx wrangler deploy --config wrangler.pilot.jsonc --dry-run
 ```
 
-While sending is on for testing, `/api/alerts/subscribe` is reachable by anyone who has a Turnstile token, because the UI flag only hides the button. Keep the test window short.
+- [ ] Inspect the dry run. Expect `jobs-alerts-pilot`, `ALERTS_DB_SCOPE=pilot`, an email binding, assets and no production routes, KV, D1 or queue consumers. Deploy using the same command without `--dry-run`. Never use the default deploy script for the pilot.
+- [ ] Use `--config wrangler.pilot.jsonc` for every pilot secret command. Set the database credentials, pilot origin, dedicated Turnstile secret, unique signing key and a random 32-byte base64 password in `ALERTS_PILOT_PASSWORD`. Login uses the username `pilot`. Set `ALERTS_PILOT_EMAILS` to the authorized inboxes only. Include the watchdog address if configured. Confirm reply forwarding before using the sender for replies. Start with signup closed and sending paused.
+- [ ] Check unauthorized access, one-click opt-out and the closed form. Run `ALERTS_DB_SCOPE=pilot npm run alerts:check -- --remote` with the pilot environment. This checks the pilot RPC and Worker. The domain event queue remains separate. Monitor provider bounces and complaints and stop on any issue. Do not assume production queue events populate pilot suppressions.
+- [ ] Set `ALERTS_SIGNUP_MODE=pilot` and then `ALERTS_SENDING_ENABLED=true` only on the pilot. Verify out-of-list addresses are neither stored nor mailed. The sender independently checks every recipient.
+- [ ] Test Gmail, Outlook and an available school inbox. Test the first confirmation, an additional pending request, explicit individual approval in the ten-minute review session, duplicate submissions, resend after cooldown, and an expired link. Link previews must never activate a request. A 200 response alone does not prove mail was accepted.
+- [ ] Run one Monday and one Thursday cycle. Verify 11:00 UTC delivery, 12:00 recovery and the 13:00 check. Save redacted authentication evidence per mailbox. Verify HTML, plain text, filtered browse links, direct employer links, a quiet search, one-click unsubscribe, duplicate unsubscribe and individual removal. Check aggregate results below.
+- [ ] Exercise a simulated outage, a mixed batch with a mid-run opt-out, twice the pilot load and each rollback switch. Review with consenting testers before expanding.
 
-Cycle 1, confirmation:
+## 11. Limited public rollout
 
-- [ ] Build locally with the flag on and use the site, or POST directly:
+- [ ] Recheck credentials, sender approval for this use, quota, domain alignment, data retention, privacy contact, trigger, queue and monitor in production. Inspect and reconcile outstanding reservations. Remove pilot-only settings from production.
+- [ ] Start with `NEXT_PUBLIC_ALERTS_PATHS=/jobs/research,/jobs/clinical-care` alongside the public key and launch flag. Rebuild, deploy and revalidate. This limits button placement only. The server mode controls whether requests are accepted.
+- [ ] With sending enabled, set `ALERTS_SIGNUP_MODE=public`. Verify the first consented signup from form to inbox. Expand after a clean scheduled cycle by clearing the path list and rebuilding. Keep the independent heartbeat monitor active.
 
-  ```
-  curl -sS -X POST https://h1bcapexemptjobs.com/api/alerts/subscribe \
-    -H 'Content-Type: application/json' \
-    -d '{"email":"you@yourdomain","kind":"all","value":"","turnstileToken":"<token>"}'
-  ```
+## 12. Rollback
 
-  This needs a real Turnstile token, so the easiest route is a build with `NEXT_PUBLIC_ALERTS_ENABLED=true` served locally (`npm run preview`) and the form. The reply is always `{"ok":true}`.
-- [ ] A normal sign-up emails the confirmation immediately. Only sign-ups that were queued (over the daily ceiling or rate limit) wait for the next hourly run. To force that now, trigger the scheduled handler (below).
-- [ ] In each inbox, open the message, "Show original", and check `dkim=pass`, `spf=pass`, `dmarc=pass`. Click the confirm link, press the confirm button on the page, then check you land on `/alerts/confirm?done=...`, the confirmation page.
-
-Cycle 2, digest:
-
-- [ ] A digest only includes jobs with `first_seen_at` newer than the subscriber's cutoff and `is_visa = true`. Cutoff starts four days before confirmation. If no job is new, the delivery is `skipped` and nothing is sent. To force a test, insert a test job or wait for the scraper.
-- [ ] Trigger the digest at a Monday or Thursday 11:00 UTC time.
-
-Trigger `scheduled` locally:
-
-```
-npx wrangler dev --test-scheduled
-curl 'http://localhost:8787/cdn-cgi/handler/scheduled?cron=0+*+*+*+*&time=<unix ms of a Monday or Thursday 11:00 UTC>'
-```
-
-The `time` value matters, because the day and hour of `scheduledTime` choose the jobs. For example, `date -u -j -f '%Y-%m-%d %H:%M' '2026-12-21 11:00' +%s` gives seconds on macOS; multiply by 1000. Local runs need `.dev.vars` with the same secret names and keep `ALERTS_SENDING_ENABLED` unset locally unless you mean to send.
-
-Trigger `scheduled` in production. Wrangler cannot reach production cron, so use either:
-
-- The dashboard: Worker, Triggers, Cron Triggers, then wait for the 11:00 UTC run on a Monday or Thursday. This is the realistic test.
-- Or, if it works with this OpenNext build, run `wrangler dev --remote --test-scheduled` and call the same `/cdn-cgi/handler/scheduled?time=` URL. Remote dev uses production bindings and secrets, so it really sends mail.
-
-Check the result:
-
-```sql
-select * from h1b_alerts.digest_run order by started_at desc limit 3;
-select status, count(*) from h1b_alerts.delivery
-  where run_id = (select id from h1b_alerts.digest_run order by started_at desc limit 1)
-  group by status;
-```
-
-- [ ] Run the cycle on two separate Monday or Thursday sends. Each must land in the inbox, not spam, with `dmarc=pass`.
-- [ ] Click one-click unsubscribe in Gmail's UI (the "Unsubscribe" link at the top) and check the subscriber becomes `unsubscribed`.
-- [ ] When mail passes in all inboxes for both cycles, confirm the DMARC record is still `p=reject; adkim=r; aspf=r` (step 4) and read the first `rua` reports.
-
-## 11. Go live
-
-- [ ] `ALERTS_SENDING_ENABLED=true` is already set from step 10. Check it: `npx wrangler secret list`.
-- [ ] Set `NEXT_PUBLIC_ALERTS_ENABLED=true` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in the build environment, then rebuild and deploy: `npm run deploy`. The flag is read at build time, so changing it requires a rebuild. The button also stays hidden in a production build when the Turnstile site key is missing.
-- [ ] Open a job page, check that the bell button shows, and sign up once more as a final check.
-
-## 12. Rollback and kill switch
-
-- Stop all email immediately, no deploy needed: `npx wrangler secret delete ALERTS_SENDING_ENABLED`, or set it to anything other than the literal `true`. The cron still runs, but nothing is emailed. Takes effect on the next hourly run.
-- Hide the button: set `NEXT_PUBLIC_ALERTS_ENABLED` to `false` (or unset) and redeploy. Existing subscribers keep working (confirm, manage and unsubscribe pages and one-click unsubscribe remain available, so keep those routes live).
-- Disable the cron entirely: remove `triggers.crons` from `wrangler.jsonc` and redeploy. Only do this together with the kill switch.
-- Undo the database: the alerts tables are isolated and unused by the site. To remove all of it, in order: `drop schema h1b_alerts cascade;` then drop the `public.alerts_*` functions (`select proname from pg_proc where proname like 'alerts\_%'`). `public.job.first_seen_at` is harmless; leave it.
-- Revert the DMARC alignment change (not the policy) only if the mail is breaking other senders on the domain.
+- **Broken form** — Set `ALERTS_SIGNUP_MODE=closed` immediately. Hide the button on the next build. Confirmed subscribers continue receiving alerts.
+- **Wrong, duplicate or unexpected mail** — Disable `ALERTS_SENDING_ENABLED` and close signup. Account for any in-flight handoffs. Keep suppression, manage and unsubscribe running. Reconcile unknown deliveries before re-enabling. Preserve the tables and token secret.
+- **Pilot rollback** — Disable sending and close signup. Keep the pilot scope, recipient list and token keys intact so existing links continue to work.
 
 ## Operations notes
+
+### Monitoring and recovery
+
+Use an independent HTTPS heartbeat endpoint in `ALERTS_HEARTBEAT_URL`. The Worker POSTs without a body after a healthy scheduled run while sending is enabled. Configure notification on a missed hourly ping with enough grace for a nine-minute run. Missing database access, unhealthy queues of pending confirmations, recent failed or unknown confirmations and complaints can suppress pings. Check the provider queue and dead-letter alerts separately.
+
+Use Worker logs for `alerts.form` (open or submit, scope and entry point), `alerts.request`, `alerts.confirmation`, `alerts.confirmed`, `alerts.excluded` and `alerts.digest`. Count landing visits with `source=job-alert` as directional only. Do not infer unique people or applications from those visits. Do not export raw request URLs, tokens or addresses.
+
+```sql
+select public.alerts_readiness();
+select confirmation_state, count(*) from h1b_alerts.alert where status='pending' group by 1;
+select created_at::date as cohort, kind, count(*) as requests,
+  count(*) filter (where confirmed_at <= created_at + interval '24 hours') as within_day,
+  count(*) filter (where confirmed_at <= created_at + interval '7 days') as within_week
+from h1b_alerts.alert group by 1,2 order by 1 desc;
+```
+
+Snapshot aggregate counts before purging pending rows. Retained rows alone overstate historical conversion. The site reserves one confirmation per address per UTC day and up to 100 provider attempts per day. Extra criteria are saved for the next available slot or explicit approval after confirmation. A resend can be requested after one minute, subject to the same daily budget. Explicit temporary refusals release the address slot for bounded recovery. Unknown handoffs are never retried automatically.
 
 ### Watchdog email
 
@@ -234,13 +180,12 @@ select s.status, count(*) from h1b_alerts.subscriber s group by 1;
 select a.kind, a.value, count(*) from h1b_alerts.alert a where a.status = 'active' group by 1, 2 order by 3 desc;
 ```
 
-Delivery states: `queued` (waiting for a run), `sending` (claimed; a claim older than 10 minutes is reset), `sent`, `skipped` (no matching new jobs, or the alert's page is gone; the cutoff still advances), `failed`, `unknown` (the provider may have accepted it; it is not retried, to avoid a double send). A subscriber receives at most one email per run.
+Delivery states: `queued` (waiting for a run), `sending` (claimed, then marked unknown if still outstanding after 10 minutes), `sent`, `skipped` (no matching new jobs, or the alert's page is gone; the cutoff still advances), `failed`, `unknown` (the provider may have accepted it; it is not retried, to avoid a double send). A subscriber receives at most one email per run.
 
 ### Run budget and limits
 
 - A digest run stops starting new work after 9 minutes. Anything still `queued` is picked up by the 12:00 retry, which never double-sends.
-- Workers Paid allows 1,000 subrequests per invocation. Each send, database call and job query counts. This is fine at v1 scale. Revisit above about 1,000 subscribers (batching sends, or splitting a run over several invocations or a queue).
-- Confirmation ceiling: 100 a day for the site. Over it, sign-ups are queued, not refused, and the hourly job drains them.
+- Validate the current account limits. Each sent digest requires a final consent check, a provider call and a delivery update in addition to the shared reads and claims. The preview uses a conservative 1,000-subrequest budget. Check real latency and quotas before growing enrollment.
 
 ### Purge rules
 
@@ -266,4 +211,4 @@ Keep complaints below 0.1 percent. A rise means the content or the sign-up flow 
 
 ### Content rule
 
-Every email is transactional only: confirmation, digest of jobs the subscriber asked for, and owner notices. No promotions, sponsored listings, referrals or affiliate links. Each email carries the postal address `70 N Gould St, Sheridan, WY 82801` and an unsubscribe link, and digests include the one-click `List-Unsubscribe` headers.
+Every email is transactional only: confirmation, digest of jobs the subscriber asked for, and owner notices. No promotions, sponsored listings, referrals or affiliate links. Each email carries the postal address `70 N Gould St, Sheridan, WY 82801`. Digests include an unsubscribe link and the one-click `List-Unsubscribe` headers.

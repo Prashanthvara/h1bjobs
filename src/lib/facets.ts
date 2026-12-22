@@ -23,8 +23,35 @@ export interface FacetGroup {
 }
 
 export function splitList(value: string[] | string | null | undefined): string[] {
-	const items = Array.isArray(value) ? value.map(String) : (value ?? "").split(",");
+	const items = Array.isArray(value)
+		? value.flatMap((item) => (item == null ? [] : [String(item)]))
+		: (value ?? "").split(",");
 	return items.map((item) => item.trim()).filter(Boolean);
+}
+
+export function stateNameForCode(code: string | null | undefined): string | null {
+	if (!code) return null;
+	const upper = code.trim().toUpperCase();
+	return Object.hasOwn(STATE_NAMES, upper) ? STATE_NAMES[upper] : null;
+}
+
+export function stateCodeForName(name: string | null | undefined): string | null {
+	if (!name) return null;
+	const normalized = name.trim().toLowerCase();
+	for (const [code, label] of Object.entries(STATE_NAMES)) {
+		if (label.toLowerCase() === normalized) return code;
+	}
+	return null;
+}
+
+/**
+ * Parses a valid two-letter US state code from comma or dash location formats,
+ * e.g. "Ann Arbor, MI", "Hybrid - Baltimore, MD", "Remote - OH", "Remote – OH".
+ */
+export function parseStateCode(location: string | null | undefined): string | null {
+	if (!location) return null;
+	const code = location.trim().match(/(?:,\s*|\s+[-–]\s+)([A-Z]{2})$/)?.[1];
+	return code && Object.hasOwn(STATE_NAMES, code) ? code : null;
 }
 
 export function countValues(values: Iterable<string>): Map<string, number> {
@@ -40,14 +67,12 @@ export function countedOptions(values: string[]): FacetOption[] {
 		.map(([value, count]) => ({ value, label: `${value} (${count})` }));
 }
 
-function stateOf(location: string): string {
-	return location.includes(",") ? location.slice(location.lastIndexOf(",") + 1).trim() : "";
-}
-
 /** Counts are distinct rows, so a state's count is not the sum of its cities. */
 export function locationGroups(rows: string[][], withCounts = false): FacetGroup[] {
 	const cities = countValues(rows.flatMap((row) => [...new Set(row)]));
-	const states = countValues(rows.flatMap((row) => [...new Set(row.map(stateOf).filter(Boolean))]));
+	const states = countValues(
+		rows.flatMap((row) => [...new Set(row.map(parseStateCode).filter((code): code is string => code !== null))])
+	);
 	const option = (value: string, label: string, count?: number): FacetOption =>
 		withCounts ? { value, label, count } : { value, label };
 
@@ -58,7 +83,7 @@ export function locationGroups(rows: string[][], withCounts = false): FacetGroup
 			options: [
 				option(`state:${code}`, label, states.get(code)),
 				...[...cities.keys()]
-					.filter((city) => city.endsWith(`, ${code}`))
+					.filter((city) => parseStateCode(city) === code)
 					.sort()
 					.map((city) => option(`city:${city}`, city, cities.get(city))),
 			],

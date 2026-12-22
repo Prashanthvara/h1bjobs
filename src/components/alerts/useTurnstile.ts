@@ -24,6 +24,17 @@ declare global {
 	}
 }
 
+export type TurnstileFailureReason = "blocked" | "expired" | "timeout" | "error";
+
+export class TurnstileError extends Error {
+	readonly reason: TurnstileFailureReason;
+	constructor(reason: TurnstileFailureReason, message: string) {
+		super(message);
+		this.name = "TurnstileError";
+		this.reason = reason;
+	}
+}
+
 let loading: Promise<Turnstile> | undefined;
 
 function loadTurnstile() {
@@ -36,7 +47,7 @@ function loadTurnstile() {
 		const fail = () => {
 			script.remove();
 			loading = undefined;
-			reject(new Error("Turnstile failed to load"));
+			reject(new TurnstileError("blocked", "Turnstile failed to load"));
 		};
 		script.onerror = fail;
 		script.onload = () => window.turnstile ? resolve(window.turnstile) : fail();
@@ -48,7 +59,7 @@ function loadTurnstile() {
 export function useTurnstile() {
 	const container = useRef<HTMLDivElement>(null);
 	const widget = useRef<{ api: Turnstile; id: string } | null>(null);
-	const pending = useRef<((token?: string) => void) | null>(null);
+	const pending = useRef<((token?: string, reason?: TurnstileFailureReason) => void) | null>(null);
 	const sitekey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 	const ensureWidget = useCallback(async () => {
@@ -56,16 +67,15 @@ export function useTurnstile() {
 		const api = await loadTurnstile();
 		if (!container.current) return;
 		if (!widget.current) {
-			const fail = () => pending.current?.();
 			const id = api.render(container.current, {
 				sitekey,
 				action: "alert-signup",
 				appearance: "interaction-only",
 				execution: "execute",
 				callback: (token) => pending.current?.(token),
-				"error-callback": fail,
-				"expired-callback": fail,
-				"timeout-callback": fail,
+				"error-callback": () => pending.current?.(undefined, "error"),
+				"expired-callback": () => pending.current?.(undefined, "expired"),
+				"timeout-callback": () => pending.current?.(undefined, "timeout"),
 			});
 			widget.current = { api, id };
 		}
@@ -76,8 +86,14 @@ export function useTurnstile() {
 		// Warm up on open. A failed script load can be retried on submit.
 		ensureWidget().catch(() => {});
 		return () => {
-			pending.current?.();
-			if (widget.current) widget.current.api.remove(widget.current.id);
+			pending.current?.(undefined, "error");
+			if (widget.current) {
+				try {
+					widget.current.api.remove(widget.current.id);
+				} catch {
+					// Ignore cleanup errors if the widget was already torn down.
+				}
+			}
 			widget.current = null;
 		};
 	}, [ensureWidget]);
@@ -85,25 +101,33 @@ export function useTurnstile() {
 	function getToken(): Promise<string> {
 		if (!sitekey && process.env.NODE_ENV === "development") return Promise.resolve("dev");
 		return new Promise((resolve, reject) => {
-			const finish = (token?: string) => {
+			const finish = (token?: string, reason: TurnstileFailureReason = "error") => {
 				if (pending.current !== finish) return;
 				clearTimeout(timer);
 				pending.current = null;
 				if (token) resolve(token);
-				else reject(new Error("Turnstile verification failed"));
+				else reject(new TurnstileError(reason, `Turnstile verification failed (${reason})`));
 			};
 			// The deadline includes script loading, not just the challenge.
-			const timer = setTimeout(finish, 30_000);
+			const timer = setTimeout(() => finish(undefined, "timeout"), 30_000);
 			pending.current = finish;
 			ensureWidget().then((ready) => {
-				if (!ready) finish();
+				if (!ready) finish(undefined, "blocked");
 				else if (pending.current === finish) ready.api.execute(ready.id);
-			}).catch(() => finish());
+			}).catch((err: unknown) => {
+				const reason = err instanceof TurnstileError ? err.reason : "blocked";
+				finish(undefined, reason);
+			});
 		});
 	}
 
 	function reset() {
-		if (widget.current) widget.current.api.reset(widget.current.id);
+		if (!widget.current) return;
+		try {
+			widget.current.api.reset(widget.current.id);
+		} catch {
+			// Ignore reset errors if the widget script was blocked or unloaded.
+		}
 	}
 
 	return { container, getToken, reset };

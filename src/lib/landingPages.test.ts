@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Company } from "./companyTypes";
 import type { Job } from "./jobTypes";
-import { getLandingPages, hiringEmployers, isListed, jobsForPage, MIN_LISTED_JOBS } from "./landingPages";
+import {
+	getLandingPages,
+	hiringEmployers,
+	isListed,
+	jobsForPage,
+	MIN_LISTED_JOBS,
+	slugForName,
+	stateCodeForSlug,
+	stateNameForSlug,
+	stateSlug,
+} from "./landingPages";
 
 const job = (fields: Partial<Job>) => fields as Job;
 const company = (fields: Partial<Company>) => fields as Company;
@@ -62,4 +72,15 @@ it("ranks hiring employers by jobs and attaches their sponsorship record", () =>
 		{ name: "Yale University", path: "at/yale-university", count: 2, company: yale },
 		{ name: "Duke", path: "at/duke", count: 1, company: undefined },
 	]);
+});
+
+it("maps state codes, names, and slugs consistently", () => {
+	expect(slugForName("Data & Analytics")).toBe("data-analytics");
+	expect(stateSlug("FL")).toBe("florida");
+	expect(stateSlug("dc")).toBe("district-of-columbia");
+	expect(stateSlug("XX")).toBeNull();
+	expect(stateCodeForSlug("florida")).toBe("FL");
+	expect(stateCodeForSlug("new-york")).toBe("NY");
+	expect(stateCodeForSlug("mars")).toBeNull();
+	expect(stateNameForSlug("florida")).toBe("Florida");
 });

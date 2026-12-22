@@ -21,7 +21,8 @@ export function planCron(now: Date): CronJob[] {
 	return jobs;
 }
 
-export async function runCron(now: Date, deps: CronDeps): Promise<void> {
+export async function runCron(now: Date, deps: CronDeps): Promise<boolean> {
+	let healthy = true;
 	for (const job of planCron(now)) {
 		try {
 			switch (job) {
@@ -31,7 +32,9 @@ export async function runCron(now: Date, deps: CronDeps): Promise<void> {
 				case "watchdog": await runWatchdog(deps); break;
 			}
 		} catch {
+			healthy = false;
 			console.error(`Alerts cron job failed: ${job}`);
 		}
 	}
+	return healthy;
 }

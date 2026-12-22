@@ -46,12 +46,14 @@ function fakeDeps(count = 1) {
 		recordEvent: vi.fn<AlertsDb["recordEvent"]>(),
 		runStatus: vi.fn<AlertsDb["runStatus"]>().mockResolvedValue(healthy),
 		dueConfirmations: vi.fn<AlertsDb["dueConfirmations"]>().mockResolvedValue([]),
-		markConfirmSent: vi.fn<AlertsDb["markConfirmSent"]>().mockResolvedValue(true),
+		canSend: vi.fn<AlertsDb["canSend"]>().mockResolvedValue(true),
+		prepareConfirmation: vi.fn<AlertsDb["prepareConfirmation"]>().mockResolvedValue(true),
+		finishConfirmation: vi.fn<AlertsDb["finishConfirmation"]>().mockResolvedValue(true),
 	};
 	const send = vi.fn<CronDeps["send"]>().mockResolvedValue(ok);
 	const fetchJobs = vi.fn<CronDeps["fetchJobs"]>().mockResolvedValue([{
 		job_id: "1", org: "Yale", job_title: "Researcher", first_seen_at: "2026-12-13T09:00:00Z",
-		location: null, department: null, url: null,
+		location: null, department: null, url: "https://example.org/job",
 	}]);
 	const newestFirstSeen = vi.fn<CronDeps["newestFirstSeen"]>().mockResolvedValue(run.cutoffAt);
 	const sleep = vi.fn<CronDeps["sleep"]>().mockResolvedValue(undefined);
@@ -59,13 +61,21 @@ function fakeDeps(count = 1) {
 		db: db as unknown as AlertsDb, send, fetchJobs, newestFirstSeen, sleep, now: () => monday,
 		cfg: {
 			siteUrl, tokenSecret: secret, sendingEnabled: true, founderEmail: "owner@example.org", replyTo: null,
-			supabaseUrl: siteUrl, serviceKey: "service", anonKey: "anon", turnstileSecret: "secret",
+			pilot: false, supabaseUrl: siteUrl, serviceKey: "service", anonKey: "anon", turnstileSecret: "secret",
 		},
 	};
 	return { deps, db, rows, send, fetchJobs, newestFirstSeen, sleep };
 }
 
 describe("runDigest", () => {
+	test("an opt-out after a batch claim prevents sending and preserves the cutoff", async () => {
+		const { deps, db, rows, send } = fakeDeps();
+		db.canSend.mockResolvedValue(false);
+		expect(await runDigest(deps)).toEqual({ ...empty, failed: 1 });
+		expect(send).not.toHaveBeenCalled();
+		expect(rows[0].alerts[0].last_cutoff_at).toBe(cutoff);
+	});
+
 	test("no matching jobs skips and advances", async () => {
 		const { deps, db, rows, send } = fakeDeps();
 		rows[0].alerts[0].last_cutoff_at = "2026-12-13T10:00:00Z";
@@ -137,18 +147,18 @@ describe("runDigest", () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
-	test("Monday email says since Thursday", async () => {
+	test("Monday email avoids assuming a fixed start date", async () => {
 		const { deps, send } = fakeDeps();
 		await runDigest(deps);
-		expect(send.mock.calls[0][0].text).toContain("1 new jobs since Thursday");
+		expect(send.mock.calls[0][0].text).not.toContain("since Thursday");
 	});
 
-	test("Thursday UTC uses Monday and the UTC date", async () => {
+	test("Thursday uses the UTC date without assuming a Monday cutoff", async () => {
 		const { deps, db, send } = fakeDeps();
 		deps.now = () => new Date("2026-12-18T01:00:00+14:00");
 		await runDigest(deps);
 		expect(db.startRun).toHaveBeenCalledWith({ runDate: "2026-12-17", now: deps.now() });
-		expect(send.mock.calls[0][0].text).toContain("since Monday");
+		expect(send.mock.calls[0][0].text).not.toContain("since Monday");
 	});
 
 	test("email carries List-Unsubscribe headers with a verifiable unsubscribe token", async () => {
@@ -255,7 +265,7 @@ describe("drainConfirmations", () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		expect(await drainConfirmations(deps)).toBe(2);
 		expect(send).toHaveBeenCalledTimes(2);
-		expect(db.markConfirmSent).toHaveBeenCalledOnce();
+		expect(db.finishConfirmation).toHaveBeenCalledTimes(2);
 	});
 
 	test("sending disabled does nothing", async () => {
@@ -268,7 +278,7 @@ describe("drainConfirmations", () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
-	test("drains due confirmations and stores only successfully sent token hashes", async () => {
+	test("drains due confirmations and records each outcome", async () => {
 		const { deps, db, send, sleep } = fakeDeps();
 		db.dueConfirmations.mockResolvedValue([
 			{ alertId: "a", email: "a@example.org", label: "jobs" },
@@ -283,8 +293,8 @@ describe("drainConfirmations", () => {
 		expect(msg.to).toBe("b@example.org");
 		expect(msg.subject).toContain("research jobs");
 		const token = msg.text.match(/confirm\?t=(\S+)/)![1];
-		expect(db.markConfirmSent).toHaveBeenCalledOnce();
-		expect(db.markConfirmSent).toHaveBeenCalledWith({ alertId: "b", tokenHash: await hashToken(token), now: monday });
+		expect(db.finishConfirmation).toHaveBeenCalledTimes(2);
+		expect(db.finishConfirmation).toHaveBeenCalledWith({ alertId: "b", outcome: "sent", tokenHash: await hashToken(token), now: monday });
 	});
 
 	test("passes a custom limit and returns zero when none are due", async () => {

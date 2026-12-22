@@ -36,12 +36,12 @@ test("fails closed on network errors, HTTP failures and malformed responses", as
 		.mockResolvedValueOnce(Response.json(valid, { status: 500 }))
 		.mockResolvedValueOnce(new Response("bad json"));
 	for (let i = 0; i < 3; i++) {
-		expect(await verifyTurnstile({ ...input, fetchImpl })).toBe(false);
+		expect(await verifyTurnstile({ ...input, fetchImpl })).toBeNull();
 	}
 });
 
 test("passes a 5 second abort signal and fails closed on timeout", async () => {
 	const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new DOMException("timed out", "TimeoutError"));
-	expect(await verifyTurnstile({ ...input, fetchImpl })).toBe(false);
+	expect(await verifyTurnstile({ ...input, fetchImpl })).toBeNull();
 	expect(fetchImpl.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
 });

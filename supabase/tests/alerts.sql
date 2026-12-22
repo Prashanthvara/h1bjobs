@@ -55,11 +55,11 @@ begin
   assert result->>'action' = 'send', 'first confirmation should be reserved immediately';
   result := public.alerts_subscribe(' ONE@example.test ', 'field', 'research', 'Research',
                                    'ip2', 'range', t + interval '2 hours');
-  assert result->>'action' = 'none', 'a different alert cannot bypass the per-address day limit';
+  assert result->>'action' = 'queue', 'a different alert waits for its own confirmation';
   for i in 1..3 loop
     result := public.alerts_subscribe('one@example.test', 'field', 'field-' || i, 'Field',
                                      'ip', 'range', t + i * interval '1 day');
-    assert result->>'action' = (case when i < 3 then 'send' else 'none' end),
+    assert result->>'action' = (case when i < 2 then 'send' else 'none' end),
            'only three pending alerts are allowed';
   end loop;
 end;

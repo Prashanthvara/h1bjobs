@@ -1,5 +1,5 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { alertsConfig } from "@/lib/alerts/config";
+import { linkConfig } from "@/lib/alerts/config";
 import { verifyUnsubscribeToken } from "@/lib/alerts/tokens";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 async function getSubscriberId(token: string) {
 	const { env } = await getCloudflareContext({ async: true });
-	const cfg = alertsConfig(env as Record<string, unknown>);
+	const cfg = linkConfig(env as Record<string, unknown>);
 	return verifyUnsubscribeToken(token, cfg.tokenSecret);
 }
 
