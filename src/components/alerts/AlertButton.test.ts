@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AlertForm, isSchoolEmail, targetHeading } from "@/components/alerts/AlertButton";
+import { AlertButton, AlertForm, isSchoolEmail, targetHeading } from "@/components/alerts/AlertButton";
 import { metricKindFor, sendAlertMetric } from "@/components/alerts/metrics";
 import type { AlertResolution } from "@/lib/alerts/homeTarget";
 
@@ -72,6 +72,30 @@ describe("AlertForm rendering", () => {
 		expect(isSchoolEmail("student@ufl.edu")).toBe(true);
 		expect(isSchoolEmail("student@ufl.EDU ")).toBe(true);
 		expect(isSchoolEmail("person@gmail.com")).toBe(false);
+	});
+});
+
+describe("popup look", () => {
+	afterEach(() => vi.unstubAllEnvs());
+
+	const target = { kind: "field", value: "research", label: "research jobs" } as const;
+	const resolutions: AlertResolution[] = [
+		{ status: "exact", target, noCurrentMatches: true },
+		{ status: "choose", unsupported: ['skill "Biology"'], reason: "x", alternatives: [{ ...target, description: "All research jobs" }] },
+		{ status: "unsupported", unsupported: ['search "postdoc"'], reason: "x", alternatives: [] },
+	];
+	const darkStyle = /dark:|light-dark|color-scheme/;
+
+	it.each(["#0A0A0A", "#4338CA"])("stays light in every state with accent %s", (accent) => {
+		vi.stubEnv("NEXT_PUBLIC_ALERTS_ENABLED", "true");
+		vi.stubEnv("NEXT_PUBLIC_ALERTS_PATHS", "");
+		for (const resolution of resolutions) {
+			const form = createElement(AlertForm, { resolution, accent, onClose: noop, onClearFilters: noop });
+			expect(renderToStaticMarkup(form)).not.toMatch(darkStyle);
+			const button = renderToStaticMarkup(createElement(AlertButton, { resolution, accent }));
+			expect(button).toContain("Get free alerts");
+			expect(button).not.toMatch(darkStyle);
+		}
 	});
 });
 

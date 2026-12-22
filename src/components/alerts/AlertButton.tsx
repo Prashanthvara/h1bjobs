@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Bell, X } from "lucide-react";
 import { metricKindFor, sendAlertMetric } from "@/components/alerts/metrics";
 import { TurnstileError, useTurnstile } from "@/components/alerts/useTurnstile";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { normalizeEmail, suggestEmail } from "@/lib/alerts/email";
 import type { AlertAlternative, AlertResolution } from "@/lib/alerts/homeTarget";
@@ -33,6 +35,9 @@ type Status =
 	| "unavailable"
 	| "accept_required"
 	| "error";
+
+// Red is not a text colour here, so the box marks an error.
+const errorClass = "mt-2 rounded-control border border-red-300 bg-red-50 p-2.5 text-xs leading-5 text-ink";
 
 export function targetHeading(target: AlertTarget): string {
 	return target.kind === "all" ? "Get all new jobs" : `Get ${target.label}`;
@@ -114,15 +119,12 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 	const sending = status === "sending";
 	const neutral = isNeutralAccent(accent);
 	const requiresAcceptance = resolution.status === "choose" && Boolean(resolution.requiresAcceptance);
-	const submitButtonClass = cn(
-		"mt-4 min-h-11 w-full rounded-lg px-4 text-sm font-semibold text-white transition-opacity disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2",
-		neutral && "bg-[#0A0A0A] dark:bg-white dark:text-[#0A0A0A]"
-	);
-	// light-dark() follows the popup, which turns dark with the visitor's system theme.
-	const linkStyle = neutral ? undefined : { colorScheme: "light dark", color: `light-dark(${accent}, color-mix(in srgb, ${accent} 45%, white))` };
+	// Primary buttons and links take the field colour. Neutral pages keep the shared ink styles.
+	const accentFill = neutral ? undefined : { backgroundColor: accent };
+	const linkStyle = neutral ? undefined : { color: accent };
 	const linkClass = cn(
-		"min-h-11 inline-flex items-center font-medium underline underline-offset-2",
-		neutral && "dark:text-zinc-100"
+		buttonVariants({ variant: "text" }),
+		"whitespace-normal px-0 text-left font-medium underline underline-offset-2"
 	);
 
 	useEffect(() => {
@@ -217,43 +219,35 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 
 	if (resolution.status === "unsupported") {
 		return (
-			<div className="text-left text-sm font-normal text-[#0A0A0A] dark:text-zinc-50">
+			<div className="text-left text-sm font-normal text-ink">
 				<h2 className="break-words pr-8 text-lg font-semibold leading-6 sm:pr-0">
 					This search can&apos;t be saved as an alert yet
 				</h2>
-				<p className="mt-2 break-words text-gray-600 dark:text-zinc-300">{resolution.reason}</p>
+				<p className="mt-2 break-words text-ink-muted">{resolution.reason}</p>
 				{resolution.unsupported.length > 0 && (
-					<div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+					<div className="mt-3 rounded-control border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-ink">
 						<span className="font-semibold">Can&apos;t be saved: </span>
 						<span className="break-words">{resolution.unsupported.join(", ")}</span>
 					</div>
 				)}
 				<div className="mt-4 flex flex-wrap gap-2">
 					{onClearFilters && (
-						<button
+						<Button
 							type="button"
 							autoFocus
 							onClick={() => {
 								onClearFilters();
 								onClose();
 							}}
-							className={cn(
-								"min-h-11 flex-1 rounded-lg px-4 text-sm font-semibold text-white",
-								neutral && "bg-[#0A0A0A] dark:bg-white dark:text-[#0A0A0A]"
-							)}
-							style={{ backgroundColor: neutral ? undefined : accent }}
+							className="flex-1"
+							style={accentFill}
 						>
 							Clear filters
-						</button>
+						</Button>
 					)}
-					<button
-						type="button"
-						autoFocus={!onClearFilters}
-						onClick={onClose}
-						className="min-h-11 flex-1 rounded-lg border border-gray-300 px-4 text-sm font-medium text-[#0A0A0A] hover:bg-gray-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-900"
-					>
+					<Button type="button" variant="outline" autoFocus={!onClearFilters} onClick={onClose} className="flex-1">
 						Cancel
-					</button>
+					</Button>
 				</div>
 			</div>
 		);
@@ -261,13 +255,13 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 
 	if (resolution.status === "choose" && !selected) {
 		return (
-			<div className="text-left text-sm font-normal text-[#0A0A0A] dark:text-zinc-50">
+			<div className="text-left text-sm font-normal text-ink">
 				<h2 className="break-words pr-8 text-lg font-semibold leading-6 sm:pr-0">
 					Choose which alert to follow
 				</h2>
-				<p className="mt-2 break-words text-gray-600 dark:text-zinc-300">{resolution.reason}</p>
+				<p className="mt-2 break-words text-ink-muted">{resolution.reason}</p>
 				{resolution.unsupported.length > 0 && (
-					<div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+					<div className="mt-3 rounded-control border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-ink">
 						<span className="font-semibold">Not included: </span>
 						<span className="break-words">{resolution.unsupported.join(", ")}</span>
 					</div>
@@ -275,35 +269,32 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 				<fieldset className="mt-3 space-y-2">
 					<legend className="sr-only">Choose a supported alert</legend>
 					{resolution.alternatives.map((alternative, index) => (
-						<button
+						<Button
 							key={targetKey(alternative)}
 							type="button"
+							variant="outline"
 							autoFocus={index === 0}
 							onClick={() => {
 								setSelected(alternative);
 								setAcceptedScopeChange(false);
 								setStatus("idle");
 							}}
-							className="flex min-h-11 w-full flex-col items-start justify-center rounded-lg border border-gray-300 px-3.5 py-2.5 text-left transition-colors hover:border-gray-500 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-zinc-700 dark:hover:border-zinc-400 dark:hover:bg-zinc-900"
+							className="w-full flex-col items-start whitespace-normal px-3.5 py-2.5 text-left"
 						>
-							<span className="break-words font-semibold text-[#0A0A0A] dark:text-zinc-50">
+							<span className="max-w-full break-words">
 								{alternativeLabel(alternative)}
 							</span>
 							{alternative.description && (
-								<span className="mt-0.5 break-words text-xs text-gray-600 dark:text-zinc-400">
+								<span className="mt-0.5 max-w-full break-words text-xs font-normal text-ink-muted">
 									{alternative.description}
 								</span>
 							)}
-						</button>
+						</Button>
 					))}
 				</fieldset>
-				<button
-					type="button"
-					onClick={onClose}
-					className="mt-3 min-h-11 w-full rounded-lg border border-gray-300 px-4 text-sm font-medium text-[#0A0A0A] hover:bg-gray-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-900"
-				>
+				<Button type="button" variant="outline" onClick={onClose} className="mt-3 w-full">
 					Cancel
-				</button>
+				</Button>
 			</div>
 		);
 	}
@@ -320,20 +311,20 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 		.join(" ");
 
 	return (
-		<form onSubmit={handleSubmit} noValidate className="text-left text-sm font-normal text-[#0A0A0A] dark:text-zinc-50">
+		<form onSubmit={handleSubmit} noValidate className="text-left text-sm font-normal text-ink">
 			<h2 className="break-words pr-8 text-lg font-semibold leading-6 sm:pr-0">{heading}</h2>
-			<p className="mt-1 text-gray-600 dark:text-zinc-300">
+			<p className="mt-1 text-ink-muted">
 				We&apos;ll email you on Mondays and Thursdays when we find new matches.
 			</p>
 
 			{noCurrentMatches && (
-				<p className="mt-2.5 rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-xs leading-5 text-gray-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+				<p className="mt-2.5 rounded-control border border-border bg-gray-50 p-2.5 text-xs leading-5 text-ink-muted">
 					No jobs match right now. Mail starts when new matching roles appear.
 				</p>
 			)}
 
 			{droppedFilters.length > 0 && (
-				<p className="mt-2.5 break-words rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs leading-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+				<p className="mt-2.5 break-words rounded-control border border-amber-200 bg-amber-50 p-2.5 text-xs leading-5 text-ink">
 					<span className="font-semibold">Not included: </span>
 					{droppedFilters.join(", ")}.
 					{dateRangeDropped && " Future emails contain newly found jobs."}
@@ -348,7 +339,7 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 						setAcceptedScopeChange(false);
 						setStatus("idle");
 					}}
-					className={cn("mt-1 text-xs", linkClass)}
+					className={cn(linkClass, "mt-1 text-xs")}
 					style={linkStyle}
 				>
 					Choose a different alert
@@ -356,10 +347,10 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 			)}
 
 			<div hidden={status === "done"} className="mt-3">
-				<label htmlFor={emailId} className="font-medium text-[#0A0A0A] dark:text-zinc-100">
+				<label htmlFor={emailId} className="font-medium">
 					Email address
 				</label>
-				<input
+				<Input
 					ref={input}
 					id={emailId}
 					type="email"
@@ -374,7 +365,7 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 					aria-invalid={status === "invalid"}
 					aria-describedby={describedBy}
 					placeholder="you@example.com"
-					className="mt-1 h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-base text-[#0A0A0A] placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-1 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-400"
+					className="mt-1 aria-invalid:border-red-700"
 					value={email}
 					onChange={(event) => {
 						setEmail(event.target.value);
@@ -387,7 +378,7 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 					<button
 						type="button"
 						disabled={sending}
-						className={cn("mt-1 break-all text-left text-sm", linkClass)}
+						className={cn(linkClass, "mt-1 break-all")}
 						style={linkStyle}
 						onClick={() => {
 							setEmail(suggestion);
@@ -399,12 +390,12 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 					</button>
 				)}
 				{showSchoolHint && (
-					<p id={`${emailId}-school`} className="mt-1.5 text-xs leading-4 text-gray-600 dark:text-zinc-400">
+					<p id={`${emailId}-school`} className="mt-1.5 text-xs leading-4 text-ink-muted">
 						Use a personal email if you can. School inboxes often close after graduation.
 					</p>
 				)}
 				{requiresAcceptance && (
-					<label htmlFor={acceptId} className="mt-3 flex min-h-11 cursor-pointer items-start gap-2.5 text-xs leading-5 text-gray-700 dark:text-zinc-300">
+					<label htmlFor={acceptId} className="mt-3 flex min-h-11 cursor-pointer items-start gap-2.5 text-xs leading-5 text-ink-muted">
 						<input
 							id={acceptId}
 							type="checkbox"
@@ -413,7 +404,7 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 								setAcceptedScopeChange(event.target.checked);
 								if (status === "accept_required") setStatus("idle");
 							}}
-							className="mt-1 size-4 shrink-0 rounded border-gray-300 dark:border-zinc-600"
+							className="mt-0.5 size-4 shrink-0 accent-ink"
 						/>
 						<span>I agree to receive new matches beyond this date range.</span>
 					</label>
@@ -426,50 +417,50 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 			<div id={`${emailId}-status`} aria-live="polite" aria-atomic="true">
 				{sending && <span className="sr-only">Sending…</span>}
 				{status === "invalid" && (
-					<p className="mt-2 text-red-700 dark:text-red-400">Enter a valid email address.</p>
+					<p className={errorClass}>Enter a valid email address.</p>
 				)}
 				{status === "accept_required" && (
-					<p className="mt-2 text-red-700 dark:text-red-400">Please confirm the updated alert scope above to continue.</p>
+					<p className={errorClass}>Please confirm the updated alert scope above to continue.</p>
 				)}
 				{status === "stale" && (
-					<div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs leading-5 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+					<div className="mt-2 rounded-control border border-amber-200 bg-amber-50 p-2.5 text-xs leading-5 text-ink">
 						<p>This alert is no longer available for the current listings. Refresh the page or pick another search.</p>
 						<button
 							type="button"
 							onClick={() => window.location.reload()}
-							className="mt-1.5 min-h-11 font-semibold underline underline-offset-2"
+							className={cn(linkClass, "mt-1.5")}
 						>
 							Refresh page
 						</button>
 					</div>
 				)}
 				{status === "challenge" && (
-					<p className="mt-2 text-red-700 dark:text-red-400">
+					<p className={errorClass}>
 						Verification expired or couldn&apos;t complete. Please try again.
 					</p>
 				)}
 				{status === "challenge_blocked" && (
-					<p className="mt-2 text-red-700 dark:text-red-400">
+					<p className={errorClass}>
 						Security check couldn&apos;t load. If an extension or network filter is blocking Cloudflare Turnstile, allow it and try again.
 					</p>
 				)}
 				{status === "unavailable" && (
-					<p className="mt-2 text-red-700 dark:text-red-400">
+					<p className={errorClass}>
 						Alert signup is temporarily unavailable. Please try again in a moment.
 					</p>
 				)}
 				{status === "error" && (
-					<p className="mt-2 text-red-700 dark:text-red-400">Something went wrong. Please try again.</p>
+					<p className={errorClass}>Something went wrong. Please try again.</p>
 				)}
 				{status === "done" && (
-					<div className="mt-4 break-words rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-zinc-700 dark:bg-zinc-900">
-						<p className="font-semibold text-[#0A0A0A] dark:text-zinc-50">
+					<div className="mt-4 break-words rounded-card border border-border bg-gray-50 p-3">
+						<p className="font-semibold">
 							If this email can receive alerts, a confirmation link is on its way
 						</p>
-						<p className="mt-1 text-xs leading-5 text-gray-600 dark:text-zinc-300">
+						<p className="mt-1 text-xs leading-5 text-ink-muted">
 							Check your spam folder. To limit unwanted mail, extra requests may wait until tomorrow.
 						</p>
-						<p className="mt-1.5 break-all text-xs text-gray-700 dark:text-zinc-300">
+						<p className="mt-1.5 break-all text-xs text-ink-muted">
 							{maskEmail(email)}
 						</p>
 					</div>
@@ -479,18 +470,19 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 
 			{status === "done" ? (
 				<div className="mt-3 flex flex-col gap-1.5">
-					<button
+					<Button
 						type="button"
+						variant="outline"
 						disabled={cooldown > 0 || sending}
 						onClick={() => void sendRequest(null, true)}
-						className="min-h-11 w-full rounded-lg border border-gray-300 px-4 text-sm font-semibold text-[#0A0A0A] hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-900"
+						className="w-full"
 					>
 						{cooldown > 0 ? `Resend email (${cooldown}s)` : "Resend email"}
-					</button>
+					</Button>
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<button
 							type="button"
-							className={cn("text-sm", linkClass)}
+							className={linkClass}
 							style={linkStyle}
 							onClick={() => {
 								setStatus("idle");
@@ -505,7 +497,7 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 						</button>
 						<button
 							type="button"
-							className={cn("text-sm", linkClass)}
+							className={linkClass}
 							style={linkStyle}
 							onClick={onClose}
 						>
@@ -515,11 +507,11 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 				</div>
 			) : (
 				<>
-					<button
+					<Button
 						type="submit"
 						disabled={sending}
-						className={submitButtonClass}
-						style={{ backgroundColor: neutral ? undefined : accent }}
+						className="mt-4 w-full"
+						style={accentFill}
 						{...(neutral ? { "data-neutral-accent": "true" } : {})}
 					>
 						{sending
@@ -527,10 +519,10 @@ export function AlertForm({ resolution, accent, onClose, onClearFilters }: Alert
 							: status === "challenge" || status === "challenge_blocked" || status === "unavailable" || status === "error"
 								? "Try again"
 								: "Send me job alerts"}
-					</button>
-					<p className="mt-2 text-center text-xs leading-5 text-gray-600 dark:text-zinc-400">
+					</Button>
+					<p className="mt-2 text-center text-xs leading-5 text-ink-muted">
 						Free. Unsubscribe in one click.{" "}
-						<Link href="/privacy" className="underline underline-offset-2 hover:text-[#0A0A0A] dark:hover:text-zinc-100">
+						<Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
 							How we use your email
 						</Link>
 					</p>
@@ -584,12 +576,12 @@ function AlertControl(props: AlertButtonProps) {
 			} : undefined}
 			className={cn(
 				"inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 sm:px-3.5",
-				neutral && "border-[#0A0A0A] bg-[#0A0A0A]/8 text-[#0A0A0A] dark:border-zinc-400 dark:bg-zinc-800 dark:text-zinc-50"
+				neutral && "border-ink bg-ink/8 text-ink"
 			)}
 			style={
 				neutral
 					? undefined
-					: { color: accent, borderColor: accent, backgroundColor: `color-mix(in srgb, ${accent} 8%, transparent)` }
+					: { color: accent, borderColor: accent, backgroundColor: `color-mix(in srgb, ${accent} 8%, white)` }
 			}
 		>
 			<Bell aria-hidden className="size-4 shrink-0" />
@@ -607,7 +599,7 @@ function AlertControl(props: AlertButtonProps) {
 					setSheetOpen(false);
 					trigger.current?.focus();
 				}}
-				className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-2xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[#0A0A0A] backdrop:bg-black/40 dark:bg-zinc-950 dark:text-zinc-50"
+				className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-card bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink backdrop:bg-black/40"
 			>
 				{sheetOpen && (
 					<AlertForm
@@ -617,14 +609,16 @@ function AlertControl(props: AlertButtonProps) {
 						onClearFilters={onClearFilters}
 					/>
 				)}
-				<button
+				<Button
 					type="button"
+					variant="text"
+					size="icon"
 					aria-label="Close"
 					onClick={closeSheet}
-					className="absolute right-2 top-2 grid size-11 place-items-center rounded-lg text-[#0A0A0A] hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-zinc-100 dark:hover:bg-zinc-800"
+					className="absolute right-2 top-2 hover:bg-accent"
 				>
 					<X aria-hidden className="size-5" />
-				</button>
+				</Button>
 			</dialog>
 		</>
 	);
@@ -642,7 +636,7 @@ function AlertControl(props: AlertButtonProps) {
 				align="end"
 				sideOffset={8}
 				aria-label={title}
-				className="max-h-[var(--radix-popover-content-available-height)] w-[min(360px,calc(100vw-1.5rem))] overflow-y-auto rounded-xl border-gray-200 bg-white p-5 text-[#0A0A0A] shadow-lg dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-50"
+				className="max-h-[var(--radix-popover-content-available-height)] w-[min(360px,calc(100vw-1.5rem))] overflow-y-auto rounded-card border-border bg-white p-5 text-ink shadow-lg"
 			>
 				<AlertForm
 					resolution={resolution}

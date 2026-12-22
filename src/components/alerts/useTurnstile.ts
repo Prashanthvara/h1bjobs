@@ -7,6 +7,7 @@ interface Turnstile {
 		sitekey: string;
 		action: string;
 		appearance: "interaction-only";
+		theme: "light";
 		execution: "execute";
 		callback: (token: string) => void;
 		"error-callback": () => void;
@@ -71,6 +72,7 @@ export function useTurnstile() {
 				sitekey,
 				action: "alert-signup",
 				appearance: "interaction-only",
+				theme: "light",
 				execution: "execute",
 				callback: (token) => pending.current?.(token),
 				"error-callback": () => pending.current?.(undefined, "error"),
