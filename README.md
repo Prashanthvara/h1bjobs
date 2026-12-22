@@ -67,7 +67,7 @@ Visitors can sign up on any job page for a Monday and Thursday email of new matc
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Build time | Turnstile site key |
 | `NEXT_PUBLIC_ALERTS_ENABLED` | Build time | Launch flag. The sign-up button shows only when it is `true` |
 
-Use `npm run alerts:preview`, `npm run alerts:test` and `npm run alerts:check` for [offline validation](docs/email-alerts-checks.md). Follow the [owner runbook](docs/email-alerts-runbook.md) for migration, private pilot, rollout and rollback.
+See the [owner runbook](docs/email-alerts-runbook.md) for setup, monitoring and rollback.
 
 ## Commands
 
