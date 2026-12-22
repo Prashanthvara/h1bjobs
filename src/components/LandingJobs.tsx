@@ -4,95 +4,28 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { AlertButton } from "@/components/alerts/AlertButton";
-import { ExternalLink } from "@/components/ExternalLink";
+import { JobCard } from "@/components/JobCard";
 import { getPageLinks, PAGE_SIZE } from "@/components/JobsList";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxProps } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { resolveLandingAlert, type AlertResolution } from "@/lib/alerts/homeTarget";
-import { splitList, stateCodeForName, stateNameForCode } from "@/lib/facets";
+import { stateCodeForName, stateNameForCode } from "@/lib/facets";
 import {
     filterJobs,
+    formatShortDate,
     getDepartmentOptions,
     getJobLocationOptions,
     getOrgOptions,
-    normalizeJobLocations,
-    parseJobDate,
     parseLandingStateParam,
     searchJobs,
     type ParsedStateParam,
 } from "@/lib/jobFilterUtils";
 import type { Job, JobFilterState } from "@/lib/jobTypes";
 import type { LandingPage } from "@/lib/landingPages";
-import { trackApply } from "@/lib/trackApply";
 import { cn } from "@/lib/utils";
 
 const NO_FILTERS: JobFilterState = { locations: [], search: "" };
-const APPLY = "h-11 w-24 xl:h-[38px] xl:w-[84px] shrink-0 rounded-lg bg-[#0A0A0A] text-[15px] xl:text-sm font-bold text-white hover:bg-gray-800";
-
-function shortDate(value: string | null) {
-    const date = parseJobDate(value);
-    return date && new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date).replace(" ", "\u00a0");
-}
-
-function shortLocation(location: Job["location"]) {
-    const [first, ...rest] = normalizeJobLocations(location);
-    return first && (rest.length ? `${first} +${rest.length} more` : first);
-}
-
-interface LandingJobCardProps {
-    job: Job;
-    logo?: string;
-    page: string;
-    /** Off on an employer's own page, where every card would repeat the same name and logo. */
-    showEmployer: boolean;
-}
-
-function LandingJobCard({ job, logo, page, showEmployer }: LandingJobCardProps) {
-    const org = job.org || "Employer not listed";
-    const place = [shortLocation(job.location), shortDate(job.job_posting_date)].filter(Boolean).join(" · ");
-    const skills = splitList(job.keywords).slice(0, 4).join(", ");
-
-    return (
-        <li
-            className={cn(
-                "grid items-start xl:items-center gap-x-3 gap-y-3.5 xl:gap-x-4 rounded-xl border border-[#E8E8E8] p-4 xl:px-5 xl:py-[18px]",
-                showEmployer
-                    ? "grid-cols-[44px_minmax(0,1fr)] xl:grid-cols-[52px_minmax(0,1fr)_auto]"
-                    : "grid-cols-1 xl:grid-cols-[minmax(0,1fr)_auto]"
-            )}
-        >
-            {showEmployer && <div className="flex size-11 xl:size-[52px] items-center justify-center overflow-hidden rounded-lg border border-[#E8E8E8] bg-white">
-                {logo ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- small local files; next/image would run the Worker for each
-                    <img src={logo} alt="" width={44} height={44} loading="lazy" className="size-9 xl:size-11 object-contain" />
-                ) : (
-                    <span className="text-lg font-bold text-indigo-900">{org.charAt(0).toUpperCase()}</span>
-                )}
-            </div>}
-            <div className="min-w-0">
-                <h3 className="text-lg font-semibold leading-[23px] xl:leading-6 text-[#0A0A0A]">{job.job_title || "Job title not listed"}</h3>
-                <p className={cn("mt-0.5 xl:mt-1.5 text-[15px] leading-5 text-[#0A0A0A]", !showEmployer && "hidden xl:block")}>
-                    {showEmployer && org}
-                    {place && <span className="hidden xl:inline">{showEmployer && " · "}{place}</span>}
-                </p>
-                {skills && <p className="mt-1.5 hidden xl:block text-sm text-gray-600">{skills}</p>}
-            </div>
-            <div className="col-span-full xl:col-span-1 flex items-center justify-between gap-3">
-                <span className="xl:hidden text-[15px] text-gray-600">{place}</span>
-                <ExternalLink
-                    href={job.url ?? ""}
-                    onClick={() => trackApply(page)}
-                    aria-label={`Apply: ${job.job_title ?? "job"} at ${org}`}
-                    className={cn(APPLY, "ml-auto inline-flex items-center justify-center transition-colors")}
-                    fallback={<Button disabled className={cn(APPLY, "ml-auto")}>Apply</Button>}
-                >
-                    Apply
-                </ExternalLink>
-            </div>
-        </li>
-    );
-}
 
 function LandingStateParamSync({ onStateParam }: { onStateParam: (parsed: ParsedStateParam) => void }) {
     const searchParams = useSearchParams();
@@ -121,12 +54,14 @@ interface LandingJobsProps {
     jobs: Job[];
     /** Logo paths keyed by the employer name on the job. */
     logos: Record<string, string>;
+    /** From getToday() on the server. Working it out here could disagree with the cached page. */
+    today: string;
     addedThisWeek: number;
     accent: string;
     tint: string;
 }
 
-export function LandingJobs({ page, alertPages, jobs, logos, addedThisWeek, accent, tint }: LandingJobsProps) {
+export function LandingJobs({ page, alertPages, jobs, logos, today, addedThisWeek, accent, tint }: LandingJobsProps) {
     const { kind, path, name } = page;
     const [filters, setFilters] = useState(NO_FILTERS);
     const [invalidStateParam, setInvalidStateParam] = useState<string | null>(null);
@@ -319,7 +254,7 @@ export function LandingJobs({ page, alertPages, jobs, logos, addedThisWeek, acce
                             Clear filters
                         </button>
                     ) : (
-                        newest && <p className="text-gray-600">Newest {shortDate(newest)}</p>
+                        newest && <p className="text-gray-600">Newest {formatShortDate(newest)}</p>
                     )}
                 </div>
                 <AlertButton pagePath={`/jobs/${page.path}`} resolution={alertResolution} accent={accent} onClearFilters={hasActiveFilters ? clearAllFilters : undefined} />
@@ -346,9 +281,17 @@ export function LandingJobs({ page, alertPages, jobs, logos, addedThisWeek, acce
                     No jobs match. Try a broader search or clear your filters.
                 </p>
             ) : (
-                <ul className="mt-4 xl:mt-5 flex flex-col gap-2.5 xl:gap-2">
+                <ul className="mt-4 xl:mt-5 flex flex-col gap-2.5">
                     {matches.slice((pageNumber - 1) * PAGE_SIZE, pageNumber * PAGE_SIZE).map((job) => (
-                        <LandingJobCard key={job.job_id} job={job} logo={logos[job.org ?? ""]} page={`jobs/${path}`} showEmployer={kind !== "employer"} />
+                        <JobCard
+                            key={job.job_id}
+                            job={job}
+                            logoUrl={logos[job.org ?? ""] ?? null}
+                            today={today}
+                            source={`jobs/${path}`}
+                            showEmployer={kind !== "employer"}
+                            showField={kind !== "field"}
+                        />
                     ))}
                 </ul>
             )}

@@ -23,6 +23,7 @@ import {
 import { normalizeOrgName } from "@/lib/orgName";
 import { routeMetadata } from "@/lib/sharedMetadata";
 import { fetchCompanies, fetchRecentLandingJobs, fetchRecentVisaJobs } from "@/lib/siteData";
+import { getToday } from "@/lib/today";
 
 // Longer than the home page's hour because there are about 40 of these and each reads every recent job.
 // The scraper refreshes them after it saves jobs, through POST /api/revalidate.
@@ -98,7 +99,8 @@ export default async function LandingRoute({ params }: Props) {
 
 	const { backgroundColor: tint, color: accent } =
 		kind === "field" ? departmentStyle(name) : { backgroundColor: "#ECECEF", color: "#0A0A0A" };
-	const addedThisWeek = filterJobsByDateRange("7d", jobs).length;
+	const today = getToday();
+	const addedThisWeek = filterJobsByDateRange("7d", jobs, today).length;
 	const company = kind === "employer" ? employers[0]?.company : undefined;
 	const approvals = employers.reduce((total, employer) => total + (employer.company?.h1b_approvals ?? 0), 0);
 
@@ -150,6 +152,7 @@ export default async function LandingRoute({ params }: Props) {
 						department: kind === "field" ? name : undefined,
 					}))}
 					logos={logos}
+					today={today}
 					addedThisWeek={addedThisWeek}
 					accent={accent}
 					tint={tint}

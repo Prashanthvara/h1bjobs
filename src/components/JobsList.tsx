@@ -47,7 +47,7 @@ export function JobsList({ jobs, companies, today }: { jobs: Job[]; companies: C
         () =>
             jobs
                 .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-                .map((job) => <JobCard key={job.job_id} job={job} logoUrl={findLogo(companies, job.org)} today={today} />),
+                .map((job) => <JobCard key={job.job_id} job={job} logoUrl={findLogo(companies, job.org)} today={today} source="home" />),
         [jobs, page, companies, today]
     );
 
@@ -83,7 +83,7 @@ export function JobsList({ jobs, companies, today }: { jobs: Job[]; companies: C
 
     return (
         <div className="w-full flex flex-col gap-4">
-            <div className="flex flex-col gap-2">{withSponsored}</div>
+            <ul className="flex flex-col gap-2.5">{withSponsored}</ul>
             {totalPages > 1 && (
                 <Pagination>
                     <PaginationContent>

@@ -32,6 +32,12 @@ export function formatJobDate(date: Date): string {
 	return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date);
 }
 
+/** "Dec 21", kept on one line. Null when the date is missing or unreadable. */
+export function formatShortDate(value: string | null): string | null {
+	const date = parseJobDate(value);
+	return date && new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date).replace(" ", "\u00a0");
+}
+
 /** Posted today or yesterday. */
 export function isNewJob(posted: string | null, today: string): boolean {
 	return posted !== null && posted <= today && posted >= daysBefore(today, 1);
