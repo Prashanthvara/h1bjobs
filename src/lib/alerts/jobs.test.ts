@@ -3,7 +3,7 @@ import { fetchNewJobs, newestFirstSeen } from "@/lib/alerts/jobs";
 import type { AlertsConfig } from "@/lib/alerts/config";
 
 const cfg: AlertsConfig = {
-	pilot: false, supabaseUrl: "https://db.example.com", anonKey: "anon", serviceKey: "service",
+	supabaseUrl: "https://db.example.com", anonKey: "anon", serviceKey: "service",
 	tokenSecret: "secret", turnstileSecret: "secret", siteUrl: "https://example.com",
 	sendingEnabled: false, founderEmail: null, replyTo: null,
 };

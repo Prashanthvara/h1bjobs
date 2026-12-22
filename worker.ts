@@ -23,12 +23,11 @@ export default {
 		console.log(`Alerts cron start, sending enabled: ${vars.ALERTS_SENDING_ENABLED === "true"}`);
 		try {
 			const cfg = cronConfig(vars);
-			const { recipients } = rollout(vars);
-			if (cfg.sendingEnabled && (!env.EMAIL || recipients?.length === 0)) throw new Error("Sender unavailable");
+			if (cfg.sendingEnabled && (!env.EMAIL || !rollout(vars).canMail)) throw new Error("Sender unavailable");
 			const deps: CronDeps = {
 				cfg,
 				db: createAlertsDb(cfg),
-				send: createSender(env.EMAIL, { replyTo: cfg.replyTo, enabled: cfg.sendingEnabled, recipients }),
+				send: createSender(env.EMAIL, { replyTo: cfg.replyTo, enabled: cfg.sendingEnabled }),
 				now: () => new Date(),
 				fetchJobs: (since, until) => fetchNewJobs(cfg, since, until),
 				newestFirstSeen: () => newestFirstSeen(cfg),

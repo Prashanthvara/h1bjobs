@@ -33,7 +33,7 @@ function fakeDeps() {
 		db: db as unknown as AlertsDb, send, verifyTurnstile, now: () => now,
 		cfg: {
 			siteUrl, tokenSecret: secret, sendingEnabled: true, founderEmail: null, replyTo: null,
-			pilot: false, supabaseUrl: siteUrl, serviceKey: "service", anonKey: "anon", turnstileSecret: "secret",
+			supabaseUrl: siteUrl, serviceKey: "service", anonKey: "anon", turnstileSecret: "secret",
 		},
 		waitUntil: (promise) => pending.push(promise),
 		loadPages: async () => [{ kind: "state", path: "in/ohio", name: "Ohio", count: 40 }],
@@ -357,12 +357,8 @@ test("a thrown setup error returns a retryable response and logs a fixed string"
 	await expect(guardSubscribe(async () => ({ status: 400, json: { ok: false } }))).resolves.toEqual({ status: 400, json: { ok: false } });
 });
 
-test("pilot hides nonmembers, stale targets return 409 and data outages return 503", async () => {
+test("stale targets return 409 and data outages return 503", async () => {
 	const { deps, db } = fakeDeps();
-	deps.recipients = ["pilot@example.org"];
-	expect(await handleSubscribe(signup, ip, deps)).toEqual(accepted);
-	expect(db.subscribe).not.toHaveBeenCalled();
-	deps.recipients = null;
 	expect((await handleSubscribe({ ...signup, version: 9 }, ip, deps)).status).toBe(409);
 	deps.loadPages = vi.fn().mockRejectedValue(new Error("offline"));
 	expect((await handleSubscribe(signup, ip, deps)).status).toBe(503);

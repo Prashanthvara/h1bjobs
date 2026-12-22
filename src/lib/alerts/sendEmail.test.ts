@@ -82,12 +82,3 @@ test("a disabled sender fails without calling the binding", async () => {
 	expect(result.ok === false && result.error).toContain("E_SENDING_DISABLED");
 	expect(send).not.toHaveBeenCalled();
 });
-
-test("pilot recipient check applies to every provider handoff", async () => {
-	const send = vi.fn().mockResolvedValue({ messageId: "test" });
-	const sender = createSender({ send }, { enabled: true, replyTo: null, recipients: ["pilot@example.org"] });
-	expect(await sender(msg)).toMatchObject({ ok: false, error: "E_PILOT_RECIPIENT" });
-	expect(send).not.toHaveBeenCalled();
-	expect(await sender({ ...msg, to: "pilot@example.org" })).toMatchObject({ ok: true });
-	expect(send).toHaveBeenCalledOnce();
-});

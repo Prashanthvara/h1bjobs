@@ -124,20 +124,3 @@ test("includes the RPC name in database errors", async () => {
 	await expect(createAlertsDbWithClient({ rpc }).subscribe(signup))
 		.rejects.toThrow("alerts_request: permission denied");
 });
-
-test("pilot RPCs never fall back to production, including cleanup and suppression", async () => {
-	const rpc = vi.fn().mockResolvedValue({ data: { ok: true }, error: null });
-	const db = createAlertsDbWithClient({ rpc }, true);
-	await db.subscribe(signup);
-	await db.confirm({ tokenHash: "token", reviewHash: "review", now });
-	await db.unsubscribe({ subscriberId: "sub", now });
-	await db.startRun({ runDate, now });
-	await db.recordEvent({ email, type: "bounce", now });
-	await db.purge({ now });
-	rpc.mockResolvedValueOnce({ data: null, error: { message: "missing" } });
-	await expect(db.readiness()).rejects.toThrow("missing");
-	expect(rpc.mock.calls.map(([name]) => name)).toEqual([
-		"pilot_alerts_request", "pilot_alerts_activate", "pilot_alerts_unsubscribe",
-		"pilot_alerts_start_run", "pilot_alerts_record_event", "pilot_alerts_purge", "pilot_alerts_readiness",
-	]);
-});

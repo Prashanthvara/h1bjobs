@@ -59,8 +59,7 @@ Visitors can sign up on any job page for a Monday and Thursday email of new matc
 | `TURNSTILE_SECRET_KEY` | Worker secret | Verifies the sign-up widget |
 | `ALERTS_FOUNDER_EMAIL` | Worker secret | Receives the watchdog and busy-signup alerts |
 | `ALERTS_REPLY_TO` | Worker secret, optional | Reply-To on emails |
-| `ALERTS_SIGNUP_MODE` | Worker secret | `closed`, `pilot` or `public`. Missing or invalid settings block signup and mail. |
-| `ALERTS_PILOT_EMAILS` | Worker secret | Comma-separated controlled inboxes required for pilot mode |
+| `ALERTS_SIGNUP_MODE` | Worker secret | `closed` or `public`. Missing or invalid settings block signup and mail. |
 | `ALERTS_HEARTBEAT_URL` | Worker secret | Independent monitor for hourly health pings |
 | `NEXT_PUBLIC_ALERTS_PATHS` | Build time, optional | Comma-separated exact paths for limited button placement |
 | `ALERTS_SENDING_ENABLED` | Worker secret | Kill switch. Nothing is emailed unless it is `true` |

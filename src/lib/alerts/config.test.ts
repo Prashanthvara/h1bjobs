@@ -18,7 +18,7 @@ test.each(Object.keys(env))("names missing or empty %s", (key) => {
 
 test("defaults to sending disabled and no optional addresses", () => {
 	expect(alertsConfig(env)).toEqual({
-		pilot: false, supabaseUrl: env.SUPABASE_URL,
+		supabaseUrl: env.SUPABASE_URL,
 		serviceKey: "service",
 		anonKey: "anon",
 		tokenSecret: "token",
@@ -52,35 +52,17 @@ test("only the exact string true enables sending", () => {
 	}
 });
 
-test("missing and unrecognized rollout modes fail closed, pilot never expands to everyone", () => {
-	for (const mode of [undefined, "PUBLIC", "bad"]) {
-		expect(rollout({ ALERTS_SIGNUP_MODE: mode })).toEqual({ open: false, recipients: [] });
+test("missing and unrecognized rollout modes close signup and stop mail, closed only stops signup", () => {
+	for (const mode of [undefined, "PUBLIC", "pilot", "bad"]) {
+		expect(rollout({ ALERTS_SIGNUP_MODE: mode })).toEqual({ open: false, canMail: false });
 	}
-	expect(rollout({ ALERTS_SIGNUP_MODE: "pilot" }).recipients).toEqual([]);
-	const pilot = { ALERTS_PILOT_EMAILS: "  Owner@Example.org, second@example.org " };
-	for (const mode of ["pilot", "closed"]) {
-		expect(rollout({ ...pilot, ALERTS_SIGNUP_MODE: mode })).toEqual({
-			open: mode === "pilot", recipients: ["owner@example.org", "second@example.org"],
-		});
-	}
-	expect(rollout({ ALERTS_SIGNUP_MODE: "public" })).toEqual({ open: true, recipients: null });
+	expect(rollout({ ALERTS_SIGNUP_MODE: "closed" })).toEqual({ open: false, canMail: true });
+	expect(rollout({ ALERTS_SIGNUP_MODE: "public" })).toEqual({ open: true, canMail: true });
 });
 
 test("opt-outs, suppression and scheduled delivery work independently of Turnstile", () => {
 	const db = { SUPABASE_URL: env.SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: "service" };
-	expect(dbConfig(db)).toEqual({ pilot: false, supabaseUrl: env.SUPABASE_URL, serviceKey: "service" });
+	expect(dbConfig(db)).toEqual({ supabaseUrl: env.SUPABASE_URL, serviceKey: "service" });
 	expect(linkConfig({ ...db, ALERTS_TOKEN_SECRET: "token" }).tokenSecret).toBe("token");
 	expect(cronConfig({ ...env, TURNSTILE_SECRET_KEY: undefined }).anonKey).toBe("anon");
-});
-
-test("pilot storage and recipient restrictions survive closing or misconfiguring signup", () => {
-	const pilot = { ...env, ALERTS_DB_SCOPE: "pilot" };
-	for (const mode of ["closed", "public", undefined]) {
-		const settings = { ...pilot, ALERTS_SIGNUP_MODE: mode };
-		expect(dbConfig(settings).pilot).toBe(true);
-		expect(rollout(settings)).toEqual({ open: false, recipients: [] });
-	}
-	expect(dbConfig({ ...env, ALERTS_SIGNUP_MODE: "pilot" }).pilot).toBe(true);
-	expect(() => dbConfig({ ...env, ALERTS_DB_SCOPE: "piolt" })).toThrow("ALERTS_DB_SCOPE");
-	expect(() => linkConfig(pilot)).toThrow("NEXT_PUBLIC_SITE_URL");
 });

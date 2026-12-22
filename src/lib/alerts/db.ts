@@ -62,15 +62,15 @@ export interface AlertsDb {
 	purge(a: { now: Date }): Promise<{ alerts: number; subscribers: number; rateLimits: number }>;
 }
 
-export function createAlertsDb({ supabaseUrl, serviceKey, pilot }: ReturnType<typeof dbConfig>): AlertsDb {
+export function createAlertsDb({ supabaseUrl, serviceKey }: ReturnType<typeof dbConfig>): AlertsDb {
 	return createAlertsDbWithClient(createClient(supabaseUrl, serviceKey, {
 		auth: { persistSession: false, autoRefreshToken: false },
-	}), pilot);
+	}));
 }
 
-export function createAlertsDbWithClient(client: RpcClient, pilot = false): AlertsDb {
+export function createAlertsDbWithClient(client: RpcClient): AlertsDb {
 	async function rpc<T>(name: string, params: object): Promise<T> {
-		const { data, error } = await client.rpc(pilot ? "pilot_" + name : name, params);
+		const { data, error } = await client.rpc(name, params);
 		if (error) throw new Error(`${name}: ${error.message}`);
 		return data as T;
 	}

@@ -26,17 +26,16 @@ async function loadPages() {
 export async function POST(request: Request) {
 	const result = await guardSubscribe(async () => {
 		const { env, ctx } = await getCloudflareContext({ async: true });
-		const gate = rollout(env as Record<string, unknown>);
-		if (!gate.open || gate.recipients?.length === 0) return unavailable;
+		if (!rollout(env as Record<string, unknown>).open) return unavailable;
 		const cfg = alertsConfig(env as Record<string, unknown>);
 		if (!cfg.sendingEnabled || !env.EMAIL) return unavailable;
 		const hostname = new URL(cfg.siteUrl).hostname.replace(/^www\./, "");
 		const ip = request.headers.get("CF-Connecting-IP") || "unknown";
 		const body = await request.json().catch(() => null);
 		return handleSubscribe(body, ip, {
-			cfg, recipients: gate.recipients,
+			cfg,
 			db: createAlertsDb(cfg),
-			send: createSender(env.EMAIL, { replyTo: cfg.replyTo, enabled: cfg.sendingEnabled, recipients: gate.recipients }),
+			send: createSender(env.EMAIL, { replyTo: cfg.replyTo, enabled: cfg.sendingEnabled }),
 			now: () => new Date(),
 			waitUntil: (promise) => ctx.waitUntil(promise),
 			verifyTurnstile: (token, ip) => verifyTurnstile({

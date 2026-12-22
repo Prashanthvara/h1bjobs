@@ -18,7 +18,6 @@ export interface ConfirmationDeps {
 export interface ActionDeps extends ConfirmationDeps {
 	waitUntil: (promise: Promise<unknown>) => void;
 	verifyTurnstile: (token: string, ip: string) => Promise<boolean | null>;
-	recipients?: string[] | null;
 	loadPages: () => Promise<LandingPage[]>;
 }
 
@@ -64,7 +63,6 @@ export async function handleSubscribe(body: unknown, ip: string, deps: ActionDep
 	if (typeof turnstileToken !== "string" || !turnstileToken) return { status: 422, json: { ok: false } };
 	const address = normalizeEmail(email);
 	if (!address) return accepted;
-	if (deps.recipients && !deps.recipients.includes(address)) return accepted;
 
 	try {
 		const verified = await deps.verifyTurnstile(turnstileToken, ip);

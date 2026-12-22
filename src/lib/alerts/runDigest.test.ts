@@ -61,7 +61,7 @@ function fakeDeps(count = 1) {
 		db: db as unknown as AlertsDb, send, fetchJobs, newestFirstSeen, sleep, now: () => monday,
 		cfg: {
 			siteUrl, tokenSecret: secret, sendingEnabled: true, founderEmail: "owner@example.org", replyTo: null,
-			pilot: false, supabaseUrl: siteUrl, serviceKey: "service", anonKey: "anon", turnstileSecret: "secret",
+			supabaseUrl: siteUrl, serviceKey: "service", anonKey: "anon", turnstileSecret: "secret",
 		},
 	};
 	return { deps, db, rows, send, fetchJobs, newestFirstSeen, sleep };
