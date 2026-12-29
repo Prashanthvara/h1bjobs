@@ -9,7 +9,7 @@ const db = vi.hoisted(() => ({ companies: [] as unknown[], orgs: [] as string[],
 vi.mock("@/lib/siteData", () => ({
 	fetchCompanies: async () => ({ rows: db.companies, error: null }),
 	fetchVisaJobCount: async () => ({ count: db.orgs.length, error: null }),
-	fetchRecentJobOrgDates: async () => ({ rows: db.orgs.map((org) => ({ org, job_posting_date: getToday() })), error: db.error }),
+	fetchRecentLandingJobs: async () => ({ rows: db.orgs.map((org) => ({ org, department: null, location: null, job_posting_date: getToday() })), error: db.error }),
 }));
 
 const company = (id: string, name: string, exemptiondetails: string): Company => ({

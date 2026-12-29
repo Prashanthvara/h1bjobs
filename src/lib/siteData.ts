@@ -59,7 +59,6 @@ function fetchRecentRows<K extends keyof Job>(columns: readonly K[]): Rows<Pick<
 }
 
 export const fetchRecentVisaJobs = (): Rows<Job> => fetchRecentRows(JOB_COLUMNS);
-export const fetchRecentJobOrgDates = (): Rows<OrgDateRow> => fetchRecentRows(["org", "job_posting_date"]);
 export const fetchRecentLandingJobs = (): Rows<LandingJob & OrgDateRow> =>
 	fetchRecentRows(["org", "department", "location", "job_posting_date"]);
 

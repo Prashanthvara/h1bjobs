@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildCompanyJobCounts } from "./companyJobCounts";
 import { filterJobsByDateRange } from "./jobFilterUtils";
-import { fetchRecentJobOrgDates, getThirtyDayCutoff, readAllRows } from "./siteData";
+import { fetchRecentLandingJobs, getThirtyDayCutoff, readAllRows } from "./siteData";
 import { daysBefore, getToday } from "./today";
 
 it("matches the 'Last 30 days' filter, so the tab count and the filter agree", () => {
@@ -25,7 +25,7 @@ describe("readAllRows", () => {
 	});
 });
 
-describe("fetchRecentJobOrgDates", () => {
+describe("fetchRecentLandingJobs", () => {
 	afterEach(() => {
 		vi.unstubAllEnvs();
 		vi.unstubAllGlobals();
@@ -41,7 +41,7 @@ describe("fetchRecentJobOrgDates", () => {
 			return Response.json(table.slice(from, from + Math.min(Number(params.get("limit") ?? 1000), 1000)));
 		});
 
-		const { rows, error } = await fetchRecentJobOrgDates();
+		const { rows, error } = await fetchRecentLandingJobs();
 
 		expect(error).toBeNull();
 		expect(buildCompanyJobCounts([{ id: "c1", name: "Stanford University" }], rows).c1.open).toBe(1001);
