@@ -116,8 +116,8 @@ If the last step, `revalidate`, fails, **the deploy itself has already succeeded
 Pages come from the job data, so there is no list to maintain. `src/lib/landingPages.ts` holds the rules:
 
 - **25 or more jobs** in the last 30 days: linked from the home page and in the sitemap.
-- **10 to 24 jobs**: works if visited, but isn't linked from those lists.
-- **Fewer than 10 jobs**: also works, but asks search engines not to index it.
+- **10 to 24 jobs**: in the sitemap, but not linked from the home page.
+- **Fewer than 10 jobs**: works if visited, but isn't in the sitemap and asks search engines not to index it.
 - **No jobs**: returns a 404.
 
 Facilities and "Other" get no field page. Sponsored listings don't appear on them.
