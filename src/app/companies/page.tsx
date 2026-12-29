@@ -6,7 +6,7 @@ import { CompaniesClient } from "@/components/CompaniesClient";
 import { PRIVATE_COMPANY, SPONSORSHIP, SponsorshipFaq, type Question } from "@/components/SponsorshipFaq";
 import { buildCompanyJobCounts } from "@/lib/companyJobCounts";
 import type { Company } from "@/lib/companyTypes";
-import { countLabel } from "@/lib/copy";
+import { countLabel, nameList } from "@/lib/copy";
 import { splitList } from "@/lib/facets";
 import { getLandingPages, isListed } from "@/lib/landingPages";
 import { routeMetadata } from "@/lib/sharedMetadata";
@@ -22,8 +22,6 @@ export const generateMetadata = () => routeMetadata({
 	path: "/companies",
 	preview: "employers",
 });
-
-const nameList = new Intl.ListFormat("en-GB");
 
 function questionsFor(companies: Company[]): Question[] {
 	const hospitals = companies.filter(({ tags }) => splitList(tags).includes("Healthcare")).map(({ name }) => name);

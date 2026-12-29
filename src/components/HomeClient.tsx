@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import { AlertButton } from "@/components/alerts/AlertButton";
 import { Container } from "@/components/Container";
 import { ExploreTabs } from "@/components/ExploreTabs";
@@ -40,14 +40,13 @@ interface HomeClientProps {
 	visaJobCount: number | null;
 	companies: CompanySummary[];
 	companyCount: number | null;
-	browse?: ReactNode;
 }
 
 const NO_FILTERS: JobFilterState = { locations: [], search: "" };
 
 const FACETS = { org: "orgs", keyword: "keywords", department: "departments" } as const;
 
-export function HomeClient({ today, initialJobs, visaJobCount, companies, companyCount, browse }: HomeClientProps) {
+export function HomeClient({ today, initialJobs, visaJobCount, companies, companyCount }: HomeClientProps) {
 	const [filters, setFilters] = useState(NO_FILTERS);
 	const affinity = useAffinityProfile();
 	const hasFilters = hasActiveJobFilters(filters);
@@ -113,8 +112,8 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 			</Suspense>
 
 			<PageHeader
-				title="Your Alternative Path to H-1B Sponsorship"
-				intro="Bring your skills to America's top universities, research institutes, and non-profits. Get your H-1B sponsored while making a real-world impact."
+				title="H-1B Cap-Exempt Jobs"
+				intro={`${countLabel(initialJobs.length, "open job", "open jobs")} at ${companyCount === null ? "" : `${companyCount} `}universities, hospitals and nonprofits that can sponsor your H-1B at any time of year, with no lottery.`}
 			>
 				<ExploreTabs active="jobs" jobCount={visaJobCount} companyCount={companyCount} />
 			</PageHeader>
@@ -169,11 +168,10 @@ export function HomeClient({ today, initialJobs, visaJobCount, companies, compan
 
 			<section id="jobs" aria-labelledby="jobs-heading" className="scroll-mt-20">
 				<Container className="pb-20">
-					<h2 id="jobs-heading" tabIndex={-1} className="sr-only outline-none">Jobs</h2>
+					<h2 id="jobs-heading" tabIndex={-1} className="sr-only outline-none">Latest H-1B cap-exempt jobs</h2>
 					<JobsList jobs={rankedJobs} companies={companies} today={today} />
 				</Container>
 			</section>
-			{browse}
 		</>
 	);
 }
