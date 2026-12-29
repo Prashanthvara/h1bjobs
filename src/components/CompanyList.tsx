@@ -2,6 +2,7 @@
 
 import type { ComponentType } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { Building2, CheckCircle2, Globe, Instagram, Linkedin, MapPin } from "lucide-react";
 import { CompanyJobCount } from "@/components/CompanyJobCount";
 import { ExternalLink } from "@/components/ExternalLink";
@@ -42,6 +43,7 @@ const SOCIALS: Social[] = [
 const TEXT_LINK = "text-ink underline underline-offset-2";
 const RAIL = "col-start-3 flex items-center justify-self-end";
 
+const siteName = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").split("/")[0];
 const trimmedParts = (value: string, separator: string) => value.split(separator).map((part) => part.trim());
 
 function Logo({ company, className, iconClass }: { company: Company; className: string; iconClass: string }) {
@@ -111,13 +113,21 @@ interface CardProps {
     jobCount?: JobCount;
 }
 
+function Name({ company, jobCount, className }: CardProps & { className: string }) {
+    return (
+        <h3 className={cn("text-lg font-semibold text-ink", className)}>
+            {jobCount ? <Link href={`/jobs/${jobCount.path}`} prefetch={false} className="hover:underline">{company.name}</Link> : company.name}
+        </h3>
+    );
+}
+
 function MobileSummary({ company, jobCount }: CardProps) {
     return (
         <div className="flex flex-col gap-2 md:hidden">
             <div className="flex items-start gap-3">
                 <Logo company={company} className="size-12" iconClass="size-5" />
                 <div className="flex min-h-12 min-w-0 flex-col justify-center">
-                    <h3 className="text-lg font-semibold leading-6 text-ink">{company.name}</h3>
+                    <Name company={company} jobCount={jobCount} className="leading-6" />
                     <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-muted">
                         <MapPin aria-hidden className="size-3.5 shrink-0" />
                         <span className="truncate">{company.location}</span>
@@ -142,7 +152,7 @@ function DesktopSummary({ company, jobCount }: CardProps) {
         <div className="hidden grid-cols-[80px_minmax(0,1fr)_max-content] items-center gap-x-6 gap-y-2 md:grid">
             <div className="row-span-3 self-start"><Logo company={company} className="size-20" iconClass="size-8" /></div>
 
-            <h3 className="col-start-2 row-start-1 text-lg font-semibold text-ink">{company.name}</h3>
+            <Name company={company} jobCount={jobCount} className="col-start-2 row-start-1" />
             <div className="col-start-2 row-start-2 -my-1.5 flex items-center gap-3 text-sm text-ink-muted">
                 <p className="flex items-center gap-1.5 whitespace-nowrap">
                     <MapPin aria-hidden className="size-4" />
@@ -208,11 +218,13 @@ export function CompanyDetails({ company }: { company: Company }) {
 
                 <div className="mt-6 text-center">
                     Interested? Check {careersLink} page for open positions.
-                    {divider}
-                    <span className="font-medium">Sources: </span>
-                    <ExternalLink href={company.source} className={TEXT_LINK} fallback={<span><UnbrokenTerms>H-1BVisaJobs</UnbrokenTerms></span>}><UnbrokenTerms>H-1BVisaJobs</UnbrokenTerms></ExternalLink>
-                    {divider}
-                    <ExternalLink href="https://www.uscis.gov/tools/reports-and-studies/h-1b-employer-data-hub" className={TEXT_LINK}>USCIS</ExternalLink>
+                    {safeHref(company.source) && (
+                        <>
+                            {divider}
+                            <span className="font-medium">Approval data: </span>
+                            <ExternalLink href={company.source} className={TEXT_LINK}>{siteName(company.source)}</ExternalLink>
+                        </>
+                    )}
                 </div>
             </div>
         </div>

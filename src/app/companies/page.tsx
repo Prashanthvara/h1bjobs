@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { ExploreTabs } from "@/components/ExploreTabs";
 import { CompaniesClient } from "@/components/CompaniesClient";
 import { buildCompanyJobCounts } from "@/lib/companyJobCounts";
+import type { Company } from "@/lib/companyTypes";
 import { routeMetadata } from "@/lib/sharedMetadata";
 import { fetchCompanies, fetchRecentJobOrgDates, fetchVisaJobCount } from "@/lib/siteData";
 
@@ -27,6 +28,9 @@ export default async function CompaniesPage() {
 	if (error) throw new Error(`Refusing to cache an error page for the companies route: ${error}`);
 	if (jobCount.error) console.error("visa job count query failed:", jobCount.error);
 
+	const jobCounts = buildCompanyJobCounts(companies.rows, orgDates.rows);
+	const openJobs = ({ id }: Company) => jobCounts[id]?.open ?? 0;
+
 	return (
 		<>
 			<PageHeader
@@ -36,8 +40,8 @@ export default async function CompaniesPage() {
 				<ExploreTabs active="companies" jobCount={jobCount.count} companyCount={companies.rows.length} />
 			</PageHeader>
 			<CompaniesClient
-				companies={companies.rows}
-				jobCounts={buildCompanyJobCounts(companies.rows, orgDates.rows)}
+				companies={companies.rows.toSorted((a, b) => openJobs(b) - openJobs(a))}
+				jobCounts={jobCounts}
 			/>
 		</>
 	);
