@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ExternalLink } from "@/components/ExternalLink";
 import { SplitSection } from "@/components/SplitSection";
 import { UnbrokenTerms } from "@/components/UnbrokenTerms";
 
@@ -14,7 +15,12 @@ export const SPONSORSHIP: Question = {
 
 export const PRIVATE_COMPANY: Question = {
     question: "Can I move to a private company later?",
-    answer: "Usually only by going through the lottery at that point, unless you've already been counted against the cap.",
+    answer: (
+        <>
+            <UnbrokenTerms>Usually only by going through the lottery at that point, unless you&apos;ve already been counted against the cap. If you keep your cap-exempt job, a private company can file for a second job alongside it, without the lottery.</UnbrokenTerms>{" "}
+            <ExternalLink href="https://www.uscis.gov/working-in-the-united-states/h-1b-specialty-occupations" className="underline underline-offset-4">See what USCIS says</ExternalLink>.
+        </>
+    ),
 };
 
 const LANDING_QUESTIONS: Question[] = [
