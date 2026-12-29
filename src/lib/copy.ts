@@ -8,6 +8,8 @@ export const TERMS = {
 	field: { placeholder: "Field", noun: "field" },
 };
 
+export const nameList = new Intl.ListFormat("en-GB");
+
 export function countLabel(count: number, singular: string, plural: string): string {
 	return `${count.toLocaleString("en-US")} ${count === 1 ? singular : plural}`;
 }

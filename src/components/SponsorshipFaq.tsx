@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import { SplitSection } from "@/components/SplitSection";
 import { UnbrokenTerms } from "@/components/UnbrokenTerms";
 
 export interface Question {
     question: string;
-    answer: string;
+    answer: ReactNode;
 }
 
 export const SPONSORSHIP: Question = {
@@ -37,7 +38,7 @@ export function SponsorshipFaq({ title = "How cap-exempt sponsorship works", que
                 {questions.map(({ question, answer }) => (
                     <div key={question}>
                         <dt className="text-lg font-semibold"><UnbrokenTerms>{question}</UnbrokenTerms></dt>
-                        <dd className="mt-1.5 text-base text-ink-muted"><UnbrokenTerms>{answer}</UnbrokenTerms></dd>
+                        <dd className="mt-1.5 text-base text-ink-muted">{typeof answer === "string" ? <UnbrokenTerms>{answer}</UnbrokenTerms> : answer}</dd>
                     </div>
                 ))}
             </dl>
