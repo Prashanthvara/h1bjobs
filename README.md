@@ -76,7 +76,7 @@ See the [owner runbook](docs/email-alerts-runbook.md) for setup, monitoring and 
 | `npm test` | Runs the unit tests |
 | `npm run lint` | Runs ESLint |
 | `npm run preview` | Builds and runs the Cloudflare version locally |
-| `npm run deploy` | Builds, deploys to Cloudflare, then runs `revalidate` |
+| `npm run deploy` | Deploys from your computer, then runs `revalidate`. Normally a push to `main` does this |
 | `npm run revalidate` | Refreshes the live pages and checks them against Supabase |
 | `npm run check:orgs` | Lists companies that match no jobs, and employers that match no company |
 | `npm run check:sponsored` | Checks that the sponsored listings are still open |
@@ -95,9 +95,17 @@ Links to other sites must use `ExternalLink`, which blocks unsafe URLs such as `
 
 ## Deployment
 
-```bash
-npm run deploy
-```
+Every push to `main`, including a merged pull request, deploys to the live site. Cloudflare Workers Builds runs lint, the tests and the build, then deploys and runs `revalidate`. If lint, a test or the build fails, nothing is deployed. The result shows as a check on the GitHub commit. Other branches don't build.
+
+The settings are in the Cloudflare dashboard, under the `jobs` Worker, **Settings** > **Builds**:
+
+- **Variables:** Cloudflare can't see `.env.local` or `.dev.vars`, so a new or changed build-time variable must be added there too. It needs `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `REVALIDATE_SECRET` and the `NEXT_PUBLIC_` variables.
+- **API token:** needs edit access to Workers Scripts, Workers KV Storage, D1 and Queues. The token Cloudflare creates by default lacks the last two.
+- **npm version:** set by `packageManager` in `package.json`. Cloudflare's default npm 10 rejects the lock file, so don't remove that line.
+
+To undo a bad deploy, run `npx wrangler rollback`, then revert the commit on `main`. Otherwise the next push deploys it again.
+
+`npm run deploy` still deploys from your computer. It ships whatever is in your folder, so use it only if Workers Builds is down.
 
 If the last step, `revalidate`, fails, **the deploy itself has already succeeded**. Run `npm run revalidate` again instead of redeploying.
 

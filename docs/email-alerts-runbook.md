@@ -27,8 +27,8 @@ npx wrangler secret put ALERTS_HEARTBEAT_URL    # independent HTTPS monitor expe
 ```
 
 - Generate the token secret with `openssl rand -base64 32`. Store it in your password manager. Changing it later invalidates every manage link already emailed (manage tokens are 60 days) and every unsubscribe link ever sent, so treat it as permanent.
-- `SUPABASE_URL` and `SUPABASE_ANON_KEY` are also needed as Worker secrets. The site only has them at build time, and the cron and queue handlers read the Worker environment, not the build. The same values as the site's are fine. Check which secrets are already set with `npx wrangler secret list`, and only `put` the ones that are missing.
-- Build-time variables (read when `npm run build:cf` runs, so put them in `.env.local` or your shell on the machine that deploys):
+- `SUPABASE_URL` and `SUPABASE_ANON_KEY` are also needed as Worker secrets. The site, cron and queue handlers all read them from the Worker environment while running. The same values as the site's are fine. Check which secrets are already set with `npx wrangler secret list`, and only `put` the ones that are missing.
+- Build-time variables (set them in the Cloudflare dashboard under the `jobs` Worker, **Settings** > **Builds**, and in `.env.local` for local builds):
 
   ```
   NEXT_PUBLIC_TURNSTILE_SITE_KEY=<Turnstile site key>
