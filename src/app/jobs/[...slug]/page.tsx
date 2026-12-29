@@ -6,6 +6,7 @@ import { SponsorshipRecord, WhosHiring } from "@/components/LandingSidebar";
 import { PageHeader } from "@/components/PageHeader";
 import { SponsorshipFaq } from "@/components/SponsorshipFaq";
 import { UnbrokenTerms } from "@/components/UnbrokenTerms";
+import type { Company } from "@/lib/companyTypes";
 import { countLabel } from "@/lib/copy";
 import { findLogo } from "@/lib/findLogo";
 import { filterJobsByDateRange } from "@/lib/jobFilterUtils";
@@ -34,7 +35,14 @@ export async function generateStaticParams() {
 	return getLandingPages(rows).filter(isListed).map(({ path }) => ({ slug: path.split("/") }));
 }
 
-function copyFor({ kind, name }: LandingPage) {
+function employerIntro(name: string, company?: Company) {
+	if (!company?.h1b_approvals) return `${name} can sponsor your H-1B at any time of year, with no lottery.`;
+	const approvals = countLabel(company.h1b_approvals, "approval", "approvals");
+	const year = company.approvals_year ? ` in ${company.approvals_year}` : "";
+	return `Yes, ${name} sponsors H-1Bs. It had ${approvals}${year}, and it's cap-exempt, so it can file for you at any time of year, with no lottery.`;
+}
+
+function copyFor({ kind, name }: LandingPage, company?: Company) {
 	switch (kind) {
 		case "field":
 			return {
@@ -50,22 +58,24 @@ function copyFor({ kind, name }: LandingPage) {
 			};
 		case "employer":
 			return {
-				heading: `Cap-exempt jobs at ${name}`,
-				title: `${name} Jobs — Cap-Exempt H-1B Employer`,
-				intro: `${name} can sponsor your H-1B at any time of year, with no lottery.`,
+				heading: `H-1B sponsorship and jobs at ${name}`,
+				title: `${name} H-1B Sponsorship & Cap-Exempt Jobs`,
+				intro: employerIntro(name, company),
 			};
 	}
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const { page, employers } = await loadLandingPage((await params).slug.join("/"));
-	const { heading, title, intro } = copyFor(page);
-	const from = page.kind === "employer" ? "" : ` from ${countLabel(employers.length, "employer", "employers")}`;
+	const { heading, title, intro } = copyFor(page, employers[0]?.company);
+	const openings = countLabel(page.count, "recent opening", "recent openings");
 	return {
 		...routeMetadata({
 			title,
 			socialTitle: heading,
-			description: `${countLabel(page.count, "recent opening", "recent openings")}${from}. ${intro}`,
+			description: page.kind === "employer"
+				? `${intro} See ${openings}.`
+				: `${openings} from ${countLabel(employers.length, "employer", "employers")}. ${intro}`,
 			path: `/jobs/${page.path}`,
 			preview: `jobs/${page.path}`,
 		}),
@@ -75,13 +85,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function LandingRoute({ params }: Props) {
 	const { page, pages, jobs, employers, companies } = await loadLandingPage((await params).slug.join("/"));
-	const { heading, intro } = copyFor(page);
 	const { kind, name, path, count } = page;
 
 	const { backgroundColor: tint, color: accent } = landingColors(page);
 	const today = getToday();
 	const addedThisWeek = filterJobsByDateRange("7d", jobs, today).length;
 	const company = kind === "employer" ? employers[0]?.company : undefined;
+	const { heading, intro } = copyFor(page, company);
 	const approvals = employers.reduce((total, employer) => total + (employer.company?.h1b_approvals ?? 0), 0);
 
 	const figures = [

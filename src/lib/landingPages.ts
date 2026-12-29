@@ -67,7 +67,7 @@ export function getLandingPages(jobs: LandingJob[]): LandingPage[] {
 }
 
 export const isListed = (page: LandingPage) => page.count >= MIN_LISTED_JOBS;
-export const isIndexable = (page: LandingPage) => page.count >= MIN_INDEXED_JOBS;
+export const isIndexable = (page: LandingPage) => page.kind === "employer" || page.count >= MIN_INDEXED_JOBS;
 
 export function jobMatchesPage(kind: LandingKind, path: string, job: LandingJob): boolean {
 	return pathsFor(kind, job).includes(path);

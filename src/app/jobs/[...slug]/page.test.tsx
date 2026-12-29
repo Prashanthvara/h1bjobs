@@ -32,6 +32,13 @@ it("shows an employer's approvals and their year", async () => {
 	const text = await textOf("at/yale");
 	expect(text).toContain("H-1B approvals in 2025207");
 	expect(text).toContain("Roles it has sponsoredAnalyst");
+	expect(text).toContain("Yes, Yale sponsors H-1Bs. It had 207 approvals in 2025, and");
+});
+
+it("doesn't claim past approvals for an employer without any on record", async () => {
+	const text = await textOf("at/duke");
+	expect(text).toContain("Duke can sponsor your H-1B");
+	expect(text).not.toContain("approval");
 });
 
 it("leaves out the year, and the empty list of roles, when they are missing", async () => {

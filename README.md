@@ -117,7 +117,7 @@ Pages come from the job data, so there is no list to maintain. `src/lib/landingP
 
 - **25 or more jobs** in the last 30 days: linked from the home page and in the sitemap.
 - **10 to 24 jobs**: in the sitemap, but not linked from the home page.
-- **Fewer than 10 jobs**: works if visited, but isn't in the sitemap and asks search engines not to index it.
+- **Fewer than 10 jobs**: works if visited, but isn't in the sitemap and asks search engines not to index it. Employer pages are the exception: they stay in the sitemap, because people search for one employer whatever its job count.
 - **No jobs**: returns a 404.
 
 Facilities and "Other" get no field page. Sponsored listings don't appear on them.
