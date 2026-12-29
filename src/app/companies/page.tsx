@@ -8,6 +8,7 @@ import { buildCompanyJobCounts } from "@/lib/companyJobCounts";
 import type { Company } from "@/lib/companyTypes";
 import { countLabel, nameList } from "@/lib/copy";
 import { splitList } from "@/lib/facets";
+import { formatJobDate, parseJobDate } from "@/lib/jobFilterUtils";
 import { getLandingPages, isListed } from "@/lib/landingPages";
 import { routeMetadata } from "@/lib/sharedMetadata";
 import { fetchCompanies, fetchRecentLandingJobs, fetchVisaJobCount } from "@/lib/siteData";
@@ -24,8 +25,16 @@ export const generateMetadata = () => routeMetadata({
 });
 
 function questionsFor(companies: Company[]): Question[] {
-	const hospitals = companies.filter(({ tags }) => splitList(tags).includes("Healthcare")).map(({ name }) => name);
+	const namesTagged = (tag: string) => companies.filter(({ tags }) => splitList(tags).includes(tag)).map(({ name }) => name);
+	const universities = namesTagged("Education");
+	const hospitals = namesTagged("Healthcare");
 	return [
+		{
+			question: "Are universities and research institutions cap-exempt?",
+			answer: `Public and nonprofit universities are, and so are nonprofit and government research organizations. For-profit colleges aren't.${
+				universities.length > 0 ? ` The universities on this list are ${nameList.format(universities)}.` : ""
+			}`,
+		},
 		{
 			question: "Are hospitals cap-exempt?",
 			answer: `Some are. A hospital qualifies if it's part of a university, a nonprofit tied to one, or a nonprofit or government research organization.${
@@ -72,6 +81,7 @@ export default async function CompaniesPage() {
 	const openJobs = ({ id }: Company) => jobCounts[id]?.open ?? 0;
 	const employers = companies.rows.toSorted((a, b) => openJobs(b) - openJobs(a));
 	const totalOpen = employers.reduce((total, employer) => total + openJobs(employer), 0);
+	const newest = parseJobDate(jobs.rows.map((job) => job.job_posting_date ?? "").sort().at(-1));
 
 	return (
 		<>
@@ -81,7 +91,7 @@ export default async function CompaniesPage() {
 			>
 				<ExploreTabs active="companies" jobCount={jobCount.count} companyCount={employers.length} />
 			</PageHeader>
-			<CompaniesClient companies={employers} jobCounts={jobCounts} />
+			<CompaniesClient companies={employers} jobCounts={jobCounts} updated={newest && formatJobDate(newest)} />
 			<CapExemptRules />
 			<SponsorshipFaq title="Common questions" questions={questionsFor(employers)} />
 			<BrowseJobs title="Browse cap-exempt jobs" pages={getLandingPages(jobs.rows).filter(isListed)} />

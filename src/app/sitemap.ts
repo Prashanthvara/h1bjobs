@@ -5,7 +5,7 @@ import { getSiteUrl } from "@/lib/siteUrl";
 
 const normalizedSiteUrl = getSiteUrl();
 
-const aboutLastModified = new Date(2026, 2, 13);
+const aboutLastModified = new Date(2026, 11, 29);
 
 export const revalidate = 86400;
 

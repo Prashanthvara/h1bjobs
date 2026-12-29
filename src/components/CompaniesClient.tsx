@@ -20,9 +20,10 @@ import {
 interface CompaniesClientProps {
 	companies: Company[];
 	jobCounts: CompanyJobCounts;
+	updated: string | null;
 }
 
-export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) {
+export function CompaniesClient({ companies, jobCounts, updated }: CompaniesClientProps) {
 	const [filters, setFilters] = useState<CompanyFilters>({});
 	const [searchQuery, setSearchQuery] = useState("");
 
@@ -60,6 +61,7 @@ export function CompaniesClient({ companies, jobCounts }: CompaniesClientProps) 
 						</>
 					}
 					summary={countLabel(matches.length, "employer", "employers")}
+					detail={!hasActiveFilters && updated && `Updated ${updated}`}
 					onClear={
 						hasActiveFilters
 							? () => {

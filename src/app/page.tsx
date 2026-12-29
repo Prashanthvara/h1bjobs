@@ -49,9 +49,9 @@ function questionsFor(pages: LandingPage[]): Question[] {
 		},
 		{
 			question: "Are they only for professors and researchers?",
-			answer: `No.${
+			answer: `No. Staff jobs at these employers count too, including IT and software, if the job normally needs at least a bachelor's degree in a related field.${
 				topFields.length > 0 ? ` The biggest fields here are ${nameList.format(topFields)}.` : ""
-			} The job must normally need at least a bachelor's degree in a related field.`,
+			}`,
 		},
 		{
 			question: "Can I apply while on OPT or STEM OPT?",
