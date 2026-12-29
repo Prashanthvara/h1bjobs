@@ -12,8 +12,8 @@ import { filterJobsByDateRange } from "@/lib/jobFilterUtils";
 import { rankJobs, resolveRankingOptions } from "@/lib/jobRanking";
 import {
 	getLandingPages,
+	isIndexable,
 	isListed,
-	MIN_INDEXED_JOBS,
 	type LandingPage,
 } from "@/lib/landingPages";
 import { landingColors, loadLandingPage } from "@/lib/landingPageData";
@@ -69,7 +69,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 			path: `/jobs/${page.path}`,
 			preview: `jobs/${page.path}`,
 		}),
-		...(page.count < MIN_INDEXED_JOBS && { robots: { index: false, follow: true } }),
+		...(!isIndexable(page) && { robots: { index: false, follow: true } }),
 	};
 }
 
