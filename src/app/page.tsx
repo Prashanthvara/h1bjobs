@@ -14,7 +14,8 @@ import { getToday } from "@/lib/today";
 export const revalidate = 3600;
 
 export const generateMetadata = () => routeMetadata({
-	title: "H-1B Cap-Exempt Jobs at Universities, Hospitals & Nonprofits",
+	// Already at the top of Google for "h1b cap exempt jobs". Check Search Console before changing it.
+	title: `${SITE_NAME} — ${TAGLINE}`,
 	socialTitle: TAGLINE,
 	description:
 		"Current H-1B cap-exempt jobs at universities, hospitals and nonprofits that can sponsor you without the lottery. Browse by field, state or employer.",
