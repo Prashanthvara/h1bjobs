@@ -24,7 +24,8 @@ export function AccordionTrigger({ className, children, ...props }: ComponentPro
 export function AccordionContent({ children, ...props }: ComponentProps<typeof AccordionPrimitive.Content>) {
     return (
         <AccordionPrimitive.Content
-            className="overflow-hidden text-sm"
+            forceMount
+            className="overflow-hidden text-sm data-[state=closed]:hidden"
             {...props}
         >
             <div className="pt-0 pb-4">{children}</div>
