@@ -1,7 +1,7 @@
 import { countLabel, HOOK } from "./copy";
 import type { Company } from "./companyTypes";
 import type { LandingKind, LandingPage } from "./landingPages";
-import { getToday } from "./today";
+import { daysBefore, getToday } from "./today";
 
 export const PREVIEW_SIZE = { width: 1200, height: 630 };
 
@@ -63,9 +63,12 @@ export function sitePreview(page: SitePreview, jobCount: number, companies: Pick
 }
 
 /**
- * Apps keep a picture for as long as its address stays the same, so the address carries the date.
+ * Apps keep a picture for as long as its address stays the same, so the address changes every Sunday.
+ * Not daily, because Google fetches each new address.
  * Call this per request or render, never at module level: Workers have no clock there.
  */
 export function previewImage(path: string, title: string, now?: Date) {
-	return { url: `/og/${path}?v=${getToday(now)}`, ...PREVIEW_SIZE, alt: `${title}. ${HOOK}` };
+	const today = getToday(now);
+	const week = daysBefore(today, new Date(today).getUTCDay());
+	return { url: `/og/${path}?v=${week}`, ...PREVIEW_SIZE, alt: `${title}. ${HOOK}` };
 }
